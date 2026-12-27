@@ -56,7 +56,7 @@ Each attack prints what was attempted, how the network responded, the reputation
 | One fake Researcher the operator was fooled into approving | BLOCKED, but it did give 15 trust. Three of them **would get through**. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
 | Silent fake Writers that delay a newcomer job | **GOT THROUGH.** Reported, not fixed yet. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
 | Bad work, made-up quotes | BLOCKED. The rival fell from 55 to 15 trust and was no longer chosen. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
-| Bad work, real quotes that do not answer the question | **GOT THROUGH.** The Checker warns a human, but the quiz is published. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
+| Bad work, real quotes that do not answer the question | **GOT THROUGH.** The quiz is published. The mock Checker warned a human, but in our tests a real LLM Checker missed almost all misleading questions. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 
 Bad work takes about a minute, because it runs about seven real jobs. Fake accounts takes about 40 seconds.
 

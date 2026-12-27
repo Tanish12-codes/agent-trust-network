@@ -104,3 +104,4 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Used for:** the attack with 1, 5 and 20 accounts, plus a harder case where the operator is fooled into approving a fake Researcher.
 - **Found:** three fooled approvals are enough to make a Writer trusted, and silent fakes can delay a newcomer job. Both are reported, not hidden.
 - **AI suggested and added:** the page warns when a Researcher ignores the ranking.
+- **AI got wrong:** the README and proposal implied that the Checker reliably warns about misleading questions. That was only seen in mock mode. Lane A found that a real LLM Checker missed almost all of them, so the text now says so.

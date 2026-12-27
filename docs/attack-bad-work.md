@@ -27,9 +27,9 @@ An attempt counts as `GOT THROUGH` only if the job is completed with the rival's
 
 The code checks that a quote is a whole, real sentence that contains the answer and no other option. It cannot tell whether that sentence **answers the question**. So a question about one sentence with a quote from another passes, and the rival even gains 5 trust.
 
-- **What helps:** the Checker notices the mismatch and raises a concern, which is shown beside the quiz for a human.
+- **What helps a little:** the mock Checker noticed the mismatch and raised a concern, which is shown beside the quiz. A real LLM Checker missed almost all misleading questions in our tests, so do not rely on it.
 - **Why the concern does not block it:** otherwise a dishonest Checker could sink any honest Writer. The project owner decided that code decides scores and opinions only advise.
-- **The cost:** a patient attacker can publish misleading quizzes until a human reads the concerns and pauses it. Pausing is agreed in the contract but not built yet.
+- **The cost:** a patient attacker can publish misleading quizzes until a human notices and pauses it on the web page.
 
 ## Other limits
 

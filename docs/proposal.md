@@ -33,7 +33,7 @@ Judges can run each attack with one command. These are results from real runs.
 | One fake Researcher that the operator was fooled into approving | Each partner gives at most 15 points, and 40 is needed | **Blocked, but slowed rather than prevented.** It gave 15 trust. Three such approvals would be enough. |
 | Silent fake Writers that delay a newcomer job | None yet | **Got through.** Each can add up to 10 seconds. |
 | Bad work with made-up quotes | Code compares each quote with the chapter | **Blocked.** The rival fell from 55 to 15 trust and was no longer chosen. |
-| Bad work with real quotes that do not answer the question | The Checker warns a human | **Got through.** The quiz was published. |
+| Bad work with real quotes that do not answer the question | Only a Checker's opinion, which cannot be relied on | **Got through.** The quiz was published. The mock Checker warned a human, but a real LLM Checker missed almost all misleading questions. |
 
 ## What it cannot do
 
