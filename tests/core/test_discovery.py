@@ -108,16 +108,8 @@ def test_if_a_writer_declines_the_other_one_is_invited(http, join, new_job):
     assert code(invite(researcher, task, first)) == "agent_not_eligible"
 
 
-def expire_open_task(settings):
-    """Move the open task's deadline into the past, then run the job timer."""
-    with transaction(settings.database) as db:
-        db.execute("UPDATE tasks SET expires_at = 1"
-                   " WHERE state IN ('offered', 'accepted')")
-    jobs.tick(settings)
-
-
 def test_a_silent_writer_is_replaced_and_its_late_answer_refused(
-    settings, join, new_job
+    expire_open_task, join, new_job
 ):
     researcher = join("Researcher-1", "research")
     first, second = join("Writer-1"), join("Writer-2")
@@ -125,7 +117,7 @@ def test_a_silent_writer_is_replaced_and_its_late_answer_refused(
     invite(researcher, do_research(researcher), first)
     [offer] = first.tasks()
     first.answer("accept", offer)
-    expire_open_task(settings)
+    expire_open_task()
     assert code(first.answer("submit", offer, **FACTS)) == "task_closed"
     [task] = researcher.tasks()
     assert [a["agent_id"] for a in task["input"]["candidates"]] == [second.agent_id]
