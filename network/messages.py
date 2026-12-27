@@ -1,0 +1,107 @@
+"""The front door for agents: prove who sent a message, then act on it.
+
+The order of the checks is fixed by CONTRACT.md, section 3.
+"""
+
+import sqlite3
+import time
+
+from network import registry
+from network.config import Settings
+from network.database import reading, transaction
+from network.errors import ApiError
+from network.events import add_event
+from shared.envelope import parse_envelope, read_message, signature_ok
+
+NONCE_KEPT_SECONDS = 600
+
+
+def handle_message(settings: Settings, raw: bytes) -> dict:
+    """Return the reply, or log the refusal and raise ApiError."""
+    message = None
+    proven = False
+    try:
+        envelope, message = _read(raw)
+        # The signature comes first. Otherwise a forged message could use up
+        # a nonce that belongs to its victim.
+        _check_sender(settings, envelope, message)
+        _use_nonce(settings, message)
+        proven = True
+        if message["recipient"] != "network":
+            raise ApiError("wrong_recipient", "This action must be sent to the network")
+        with transaction(settings.database) as db:
+            return {"ok": True, **_act(db, settings, message)}
+    except ApiError as error:
+        _log_refusal(settings, message, proven, error)
+        raise
+
+
+def _read(raw: bytes) -> tuple[dict, dict]:
+    try:
+        envelope = parse_envelope(raw)
+        return envelope, read_message(envelope)
+    except ValueError as error:
+        raise ApiError("malformed", f"Not a valid message: {error}") from None
+
+
+def _check_sender(settings: Settings, envelope: dict, message: dict) -> None:
+    """Check the signature with the sender's own key, then the time."""
+    if message["action"] == "register":
+        public_key = message["body"].get("public_key")
+    else:
+        with reading(settings.database) as db:
+            agent = registry.find_agent(db, message["sender"])
+        if agent is None:
+            raise ApiError("unknown_sender", "This agent is not registered")
+        public_key = agent["public_key"]
+
+    if not signature_ok(envelope, public_key):
+        raise ApiError("bad_signature", "The sender's key did not sign this message")
+    if abs(int(time.time()) - message["timestamp"]) > settings.message_window_seconds:
+        raise ApiError("stale_message", "The message time is too far from server time")
+
+
+def _use_nonce(settings: Settings, message: dict) -> None:
+    """Use up the nonce in its own transaction, so it stays used even if the
+    action is refused. The primary key makes two equal messages collide."""
+    now = int(time.time())
+    try:
+        with transaction(settings.database) as db:
+            db.execute(
+                "DELETE FROM used_nonces WHERE used_at < ?",
+                (now - NONCE_KEPT_SECONDS - settings.message_window_seconds,),
+            )
+            db.execute(
+                "INSERT INTO used_nonces (sender, nonce, used_at) VALUES (?, ?, ?)",
+                (message["sender"], message["nonce"], now),
+            )
+    except sqlite3.IntegrityError:
+        raise ApiError("replayed", "This message was already received") from None
+
+
+def _act(db, settings: Settings, message: dict) -> dict:
+    action, sender = message["action"], message["sender"]
+    if action == "register":
+        agent = registry.register(db, sender, message["body"])
+        return {"agent": registry.public_view(agent, settings.online_seconds)}
+    if action == "poll":
+        registry.mark_seen(db, sender)
+        agent = registry.find_agent(db, sender)
+        return {
+            "agent_status": agent["status"],
+            "network_status": "running",  # Stopping arrives in build step 5.
+            "trust": agent["trust"],
+            "tasks": [],  # Jobs arrive in build step 3.
+        }
+    raise ApiError("malformed", "Unknown action")
+
+
+def _log_refusal(settings, message, proven: bool, error: ApiError) -> None:
+    """Log it. The named sender is only the actor if its own key proved it."""
+    sender = message["sender"] if message else None
+    with transaction(settings.database) as db:
+        add_event(
+            db, "message_rejected", "The network refused a message", error.message,
+            actor=sender if proven else None,
+            data={"code": error.code, "claimed_sender": sender},
+        )
