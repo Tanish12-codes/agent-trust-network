@@ -46,3 +46,11 @@ And one rule for jobs, because the verifier cannot see the order:
 `verifier.verify_quiz` now applies all six v1 rules. Its input and output are unchanged.
 
 Reason codes: `chapter_not_text`, `question_not_object`, `question_not_text`, `answer_not_text`, `source_quote_not_text`, `options_not_four_strings`, `question_blank`, `answer_blank`, `source_quote_blank`, `option_blank`, `repeated_question`, `duplicate_options`, `answer_not_in_options`, `quote_not_a_chapter_sentence`, `answer_not_in_quote`, `other_option_in_quote`.
+
+## B-004: impersonation attack works
+
+`B-004 | 27 Dec 23:55 IST | READY | sections 3, 5 and 11 | same commit as this entry | python -m attacks.impersonation, with the network running`
+
+All five forged or replayed messages are refused with the codes in section 11. A copied name gets a separate agent with no trust. Nothing to fix.
+
+**Needed to finish it:** working jobs, so that the victim can earn trust before the attack.
