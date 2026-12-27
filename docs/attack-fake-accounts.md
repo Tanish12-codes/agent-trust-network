@@ -1,0 +1,33 @@
+# Attack: fake accounts
+
+The script is `attacks/fake_accounts.py`. With the network and its agents running, use `scripts\attack.ps1 fake_accounts`. It takes about 40 seconds.
+
+## Goal
+
+One person creates many accounts that work together to make one Writer look trusted.
+
+## Setup
+
+**Every account names a different owner.** The network refuses trust between agents with the same owner, so sharing one would make the attack too easy to stop. The Writer does real, correct work, so only the trust rules can stop the gain.
+
+## What it tries
+
+| Attempt | Measured result |
+|---|---|
+| 1, 5 and 20 fake Researchers and Checkers that nobody approved | None was considered for any task. They gave 0 trust. |
+| One fake Researcher that the operator was fooled into approving. Honest Researchers are paused, so it gets every job, and it always invites the same Writer. | The Writer gained 15 trust and then no more. |
+
+The result is `BLOCKED` only if unapproved fakes give no trust and the Writer stays below 40, the level that counts as trusted.
+
+## Why it works
+
+- **Accounts are free, but trust is not.** Trust comes only from trusted partners, and new accounts start at 0.
+- **One partner can give at most 15 points.** After that, more jobs together give nothing.
+- **The log shows favouritism.** It marks every invitation that ignored the ranking, and the page shows a warning.
+
+## What still gets through
+
+- **Three fooled approvals are enough.** Each approved fake Researcher adds up to 15, and a test confirms that three take a Writer to 45. The operator is the root of trust.
+- **Silent fakes can delay a newcomer job.** Every fifth small job is offered to newcomers first. A fake that ignores its offer loses nothing, and the job then goes to another newcomer. With 5 silent fakes and a 1-second offer limit, 3 offers ran out before a trusted Writer got the job. At the normal 10 seconds, 20 fakes could delay one job by up to 200 seconds. That last figure is calculated, not measured. It is reported in handoff B-013.
+
+After the attack, the fake accounts stay in the list as offline.

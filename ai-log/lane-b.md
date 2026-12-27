@@ -97,3 +97,10 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 ## Stop tests: one was unreliable
 
 - **AI got wrong:** a halt test waited a fixed half second for an agent to start its work. On a busy computer that was too short, and the test failed. It now waits until the agent has really started. The network was not at fault.
+
+## Fake accounts attack
+
+- **Owner's decisions:** confirmed the trust formula in contract section 7, asked for a different owner name on every fake account, and asked for further suggestions.
+- **Used for:** the attack with 1, 5 and 20 accounts, plus a harder case where the operator is fooled into approving a fake Researcher.
+- **Found:** three fooled approvals are enough to make a Writer trusted, and silent fakes can delay a newcomer job. Both are reported, not hidden.
+- **AI suggested and added:** the page warns when a Researcher ignores the ranking.

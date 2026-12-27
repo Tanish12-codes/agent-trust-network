@@ -29,6 +29,22 @@ def need_honest_agents(http) -> None:
 def run_job(http, writer: Identity, make_quiz, operator_key: str, pause: float):
     """Run one job. If this Writer is invited, it hands in
     make_quiz(chapter, facts, question_count). Return the job and its events."""
+    def take_turn(job_id: str) -> None:
+        for task in open_tasks(http, writer, job_id):
+            if task["state"] == "offered":
+                hand_in_quiz(http, writer, task, make_quiz)
+
+    return finish_job(http, take_turn, operator_key, pause)
+
+
+def open_tasks(http, agent: Identity, job_id: str) -> list[dict]:
+    """Ask for this agent's tasks. Asking also keeps the agent online."""
+    tasks = must_accept(http, agent.message("poll", {}), "polling").data["tasks"]
+    return [task for task in tasks if task["job_id"] == job_id]
+
+
+def finish_job(http, take_turn, operator_key: str, pause: float):
+    """Create a job and call take_turn(job_id) until the job has ended."""
     reply = call(http, "POST", "/jobs", headers={"X-Operator-Key": operator_key},
                  json={"title": "Village quiz", "question_count": QUESTION_COUNT})
     if reply.status != 201:
@@ -37,9 +53,7 @@ def run_job(http, writer: Identity, make_quiz, operator_key: str, pause: float):
 
     deadline = time.monotonic() + JOB_SECONDS
     while time.monotonic() < deadline:
-        for task in must_accept(http, writer.message("poll", {}), "polling").data["tasks"]:
-            if task["job_id"] == job_id and task["state"] == "offered":
-                _hand_in(http, writer, task, make_quiz)
+        take_turn(job_id)
         job = call(http, "GET", f"/jobs/{job_id}").data
         if job["state"] in FINISHED:
             events = call(http, "GET", f"/events?limit=500&job_id={job_id}").data["events"]
@@ -48,7 +62,7 @@ def run_job(http, writer: Identity, make_quiz, operator_key: str, pause: float):
     raise AttackError(f"job {job_id} was not finished after {JOB_SECONDS} seconds")
 
 
-def _hand_in(http, writer: Identity, offer: dict, make_quiz) -> None:
+def hand_in_quiz(http, writer: Identity, offer: dict, make_quiz) -> None:
     task_id, job_id = offer["task_id"], offer["job_id"]
     accepted = must_accept(
         http, writer.message("accept", {"task_id": task_id}, job_id), "accepting the task"

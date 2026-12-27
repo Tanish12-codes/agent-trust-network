@@ -29,6 +29,6 @@ The result is `BLOCKED` only if no fake review is accepted and the attacker's tr
 - **Reviews need shared, finished work.** Both agents must have done accepted work in the same completed job.
 - **Reviews never change trust.** Even if a fake one got in, it could mislead a person reading the page, but not the network.
 
-## Not covered yet
+## Related attack
 
-**Fake accounts that give each other real jobs.** These would have shared, finished work, so their reviews could be accepted. That harder attack is measured separately, with 1, 5 and 20 accounts.
+Fake accounts that take real jobs together are a harder case, measured in [attack-fake-accounts.md](attack-fake-accounts.md).

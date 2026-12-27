@@ -42,17 +42,23 @@ powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 bad_work
 powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 fake_reviews
 ```
 
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 fake_accounts
+```
+
 Each attack prints what was attempted, how the network responded, the reputation before and after, and the result.
 
 | Attack | Result so far | Details |
 |---|---|---|
 | Impersonation | BLOCKED | [docs/attack-impersonation.md](docs/attack-impersonation.md) |
 | Fake reviews with no shared job | BLOCKED | [docs/attack-fake-reviews.md](docs/attack-fake-reviews.md) |
-| Fake accounts that give each other jobs | Not tested yet | |
+| 1, 5 or 20 fake accounts that nobody approved | BLOCKED. They gave 0 trust. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
+| One fake Researcher the operator was fooled into approving | BLOCKED, but it did give 15 trust. Three of them **would get through**. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
+| Silent fake Writers that delay a newcomer job | **GOT THROUGH.** Reported, not fixed yet. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
 | Bad work, made-up quotes | BLOCKED. The rival fell from 55 to 15 trust and was no longer chosen. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 | Bad work, real quotes that do not answer the question | **GOT THROUGH.** The Checker warns a human, but the quiz is published. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 
-Bad work takes about a minute, because it runs about seven real jobs.
+Bad work takes about a minute, because it runs about seven real jobs. Fake accounts takes about 40 seconds.
 
 ## Run the tests
 

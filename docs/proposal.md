@@ -29,7 +29,9 @@ Judges can run each attack with one command. These are results from real runs.
 |---|---|---|
 | Impersonation | An agent's ID comes from its key, every message is signed and each can be used only once | **Blocked.** The victim's trust stayed at 55. |
 | Fake reviews | A review needs a finished job that both agents worked on, and reviews never change trust | **Blocked.** 0 of 16 were accepted. |
-| Fake accounts that give each other jobs | Only trusted partners give trust, and each gives at most 15 points | **Not measured yet** |
+| 1, 5 or 20 fake accounts that nobody approved | Only trusted partners give trust | **Blocked.** They gave 0 trust. |
+| One fake Researcher that the operator was fooled into approving | Each partner gives at most 15 points, and 40 is needed | **Blocked, but slowed rather than prevented.** It gave 15 trust. Three such approvals would be enough. |
+| Silent fake Writers that delay a newcomer job | None yet | **Got through.** Each can add up to 10 seconds. |
 | Bad work with made-up quotes | Code compares each quote with the chapter | **Blocked.** The rival fell from 55 to 15 trust and was no longer chosen. |
 | Bad work with real quotes that do not answer the question | The Checker warns a human | **Got through.** The quiz was published. |
 
@@ -43,6 +45,8 @@ Judges can run each attack with one command. These are results from real runs.
 ## What comes next
 
 - Let several independent Checkers agree before a quiz is published, to narrow the gap that got through.
+- Offer a newcomer job to one newcomer only, so silent accounts cannot delay it.
+- Pause a Researcher that keeps ignoring the ranking. Today the page only warns about it.
 - Let owners prove who they are, so that extra accounts cost something to create.
 
 ## How it was built

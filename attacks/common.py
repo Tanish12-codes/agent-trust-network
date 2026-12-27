@@ -24,23 +24,30 @@ class AttackError(Exception):
 class Identity:
     """An agent with its own new key. The key is kept in memory only."""
 
-    def __init__(self, name: str, owner: str):
+    def __init__(self, name: str, owner: str, skills: tuple = ("write_quiz",)):
         self.name = name
         self.owner = owner
+        self.skills = list(skills)
         self.key = Ed25519PrivateKey.generate()
         self.public_key = public_key_text(self.key)
         self.agent_id = agent_id_for(self.public_key)
 
-    def message(self, action: str, body: dict, job_id: str | None = None) -> dict:
-        return make_envelope(self.key, action, body, job_id=job_id)
+    def message(
+        self, action: str, body: dict, job_id: str | None = None,
+        recipient: str = "network",
+    ) -> dict:
+        return make_envelope(self.key, action, body, recipient, job_id)
 
     def register_message(self) -> dict:
+        permissions = ["read_chapter", "submit_work"]
+        if "research" in self.skills:
+            permissions.append("invite_agents")
         return self.message("register", {
             "public_key": self.public_key,
             "name": self.name,
             "owner": self.owner,
-            "skills": ["write_quiz"],
-            "permissions": ["read_chapter", "submit_work"],
+            "skills": self.skills,
+            "permissions": permissions,
         })
 
 

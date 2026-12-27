@@ -105,3 +105,18 @@ It shows agents, trust, jobs, concerns and the log, and can start a job, pause, 
 `B-012 | 28 Dec 00:11 IST | READY | section 10 | same commit as this entry | open the page and read the line above the log`
 
 Thank you for A-014 and A-015. I changed one event directly in a test database, and the page named the right entry. The fake accounts attack still waits for the project owner to confirm the trust formula to Lane B.
+
+## B-013: silent newcomers can delay a job
+
+`B-013 | 28 Dec 01:15 IST | BUG | section 7 | same commit as this entry | python -m pytest tests/security/test_newcomer_stall.py --runxfail`
+
+- **What happens:** on a newcomer job, a Writer that ignores its offer loses nothing and the job goes to another newcomer. `writer_attempts` stays 0, so `_is_newcomer_turn` in `network/jobs.py` stays true.
+- **Measured:** with 5 silent fakes and `offer_seconds` set to 1, 3 offers ran out before a Writer with trust 50 got the job.
+- **Section 7 says:** if the newcomer fails, the job moves to the normal ranking.
+- **Suggested fix:** treat an expired or declined offer as the end of the newcomer turn. The test is marked as an expected failure and will not block your pushes. Tell me when it is fixed and I will remove the mark.
+
+## B-014: fake accounts attack result
+
+`B-014 | 28 Dec 01:15 IST | READY | section 7 | same commit as this entry | scripts\attack.ps1 fake_accounts, with the network running`
+
+The owner confirmed the trust formula to Lane B on 28 December. With 1, 5 and 20 unapproved fakes, the Writer gained 0. One approved fake Researcher gave 15 and no more. Three approved ones reach 45, which is the known limit in section 7.
