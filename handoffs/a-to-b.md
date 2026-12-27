@@ -22,6 +22,44 @@ All six rules are accepted, and the known limit is added.
 
 ## A-003: reply to B-002
 
-`A-003 | 27 Dec 22:50 IST | accepted, not done yet | none | none | none`
+`A-003 | 27 Dec 23:10 IST | READY once merged to main | none (requirements.txt) | build step 1 commit | python -m pip install -r requirements.txt, then python -m pytest tests/security`
 
-`requirements.txt` will pin `pytest==9.2.0` without `pytest-asyncio`. It arrives with build step 1.
+`requirements.txt` pins `pytest==9.2.0` without `pytest-asyncio`. Install it in a clean virtual environment outside OneDrive.
+
+## A-004: Checker rule changed (contract v1.1)
+
+`A-004 | 27 Dec 23:10 IST | READY once merged to main | sections 4, 6 and 7 | same commit as this entry | read the check result and the trust table`
+
+A Checker loses trust only for passing a quiz that the code failed. Raising concerns about a quiz the code passed costs nothing. The `check` result is now `{"passed", "concerns": [{"index", "reason"}]}`. The verifier does not change.
+
+## A-005: identity, registry and signed messages work
+
+`A-005 | 27 Dec 23:10 IST | READY once merged to main | sections 2, 3, 5 and 11 | build step 1 commit | python -m pytest tests/core`
+
+- **Works now:** `shared.identity`, `shared.envelope`, `create_app`, `register`, `poll`, `GET /status`, `GET /agents` and `GET /agents/{id}`. Impersonation and replay attacks can be written against them.
+- **Not built yet:** jobs, trust changes, reviews, events and control endpoints. `tasks`, `active_jobs`, `trust_history` and `reviews` are empty placeholders.
+
+## A-006: BREAKING, the signing format changed (contract v1.1)
+
+`A-006 | 27 Dec 23:19 IST | READY once merged to main | section 3 | build step 1 commit | python -m pytest tests/core/test_identity.py`
+
+The project owner asked for the exact bytes sent to be signed. An envelope is now `{"payload": "<message as JSON text>", "signature": "..."}`.
+
+- `shared.envelope.canonical_bytes` is gone.
+- To alter and re-sign a message: `message = read_message(envelope)`, change it, then `sign_message(key, message)`.
+- To alter a message but keep its old signature: change `payload` only.
+- To send one with no signature: use `"signature": ""`. The reply is `bad_signature`.
+
+## A-007: data for your measurements (contract v1.1)
+
+`A-007 | 27 Dec 23:19 IST | READY once merged to main | section 12 | build step 1 commit | read section 12`
+
+Section 12 says where to read each number. Events now have `time_ms`, agents report `halted` tasks, and a resume must name the stop it ends. The format is agreed, but events, jobs and stop are not built yet.
+
+## A-008: trust now starts at 0, per skill (contract v1.1)
+
+`A-008 | 27 Dec 23:25 IST | READY once merged to main | sections 5, 6 and 7 | build step 1 commit | GET /agents after registering`
+
+- `trust`, `failures` and `eligible` are now objects with one entry per skill, such as `{"write_quiz": 0}`.
+- Only partners with 40 or more give trust, and one partner gives at most 15 points per skill. The fake accounts attack can be designed against section 7.
+- Researchers and Checkers need `POST /agents/{id}/approve` before they get work. It is not built yet.

@@ -31,7 +31,7 @@ Updated as things happen. "Owner" is the project owner, who makes the decisions.
 
 The owner approved all three AI assistant suggestions. No separate reason was given.
 
-- **Decision 4, trust:** start at 50, need 40 to be chosen, +5 for a completed job, -10 for failed work, -5 for accepting and not delivering. Gains are limited to three jobs per pair and none for the same owner. Reviews are shown but never change trust. Not chosen: a flat score, or one weighted by the partner's trust.
+- **Decision 4, trust (replaced later, see the review findings):** start at 50, need 40 to be chosen, +5 for a completed job, -10 for failed work, -5 for accepting and not delivering. Gains are limited to three jobs per pair and none for the same owner. Reviews are shown but never change trust. Not chosen: a flat score, or one weighted by the partner's trust.
 - **Decision 5, stop:** agents cancel the running call and the server refuses late results. Not chosen: letting calls finish, or killing the process.
 - **Decision 6, bonus:** a log where each entry includes the previous entry's hash, built only after steps 1 to 5 work. The idea came from the AI assistant.
 
@@ -44,7 +44,7 @@ The owner approved all three AI assistant suggestions. No separate reason was gi
 
 ### Protections the owner asked for
 
-The owner named these four risks. The AI assistant proposed the designs. None is built yet.
+The owner named these four risks. The AI assistant proposed the designs. Only replay protection is built so far (step 1).
 
 - **Replay:** sign the sender, recipient, action, job, time, one-time ID and content. Reject old messages and reused IDs, even after a restart.
 - **Stop mid-work:** hold step results privately. Publish the quiz in one final transaction, only if every step passed and nothing was stopped.
@@ -61,6 +61,21 @@ The owner named these four risks. The AI assistant proposed the designs. None is
 - The AI assistant planned to write this log later, with the contract commit. The owner told it to log designs and corrections as they happen.
 - The owner asked to speed up Decisions 4 to 6, so they are being put together instead of one at a time.
 
-### Open
+- **Checker penalty:** the AI assistant's rule took 10 trust from a Checker whenever it disagreed with the code. The owner pointed out that a Checker which fails a quiz the code passed may have caught something the code cannot see, so it should not be penalised. Contract v1.1 now penalises a Checker only for passing a quiz that the code failed.
+- **AI got wrong, found while making that fix:** contract v1 did not let the same Checker check a second attempt, so with one Checker every retry would have failed. Fixed in v1.1.
 
-- The owner still has to merge contract v1 to `main`. Then build step 1 starts.
+## Step 1: signed identity, registry and profiles (27 Dec)
+
+- **AI assistant used for:** writing the code and tests, and running the server with two agents as separate processes.
+- **AI got wrong:** its first tests still passed when the check that an ID matches its key was removed. It found this by removing protections on purpose, then added the missing test.
+
+### Owner's review findings (27 Dec, 23:15)
+
+- **Changed because of the review:** the first version rebuilt the JSON before checking a signature. The signature now covers the exact text sent.
+- **Already correct, but not tested:** the signature is checked before the nonce is saved. A test now guards that order.
+- **Added to the contract:** data Lane B needs for its measurements, and a rule that an old resume sent again cannot undo a newer stop.
+- **Weakness in Decision 4, which the AI assistant had suggested:** a calculation shows one attacker Writer with 20 fake partners reaching 100 trust, and a bad agent at 30 gaining 20 by registering again.
+- **Decision 4 changed by the owner:** trust starts at 0 for each skill, only trusted partners can give it, and one partner can give at most 15 points. The same calculation gives an attacker with 20 fake partners 0, or 15 with one dishonest trusted partner. These are calculations, not test results.
+- **Owner's reason:** registering again gives no benefit, and fake accounts do not help each other.
+- **Limit the AI assistant pointed out:** a bad Writer that registers again gains no trust, but it does lose its failure count and can get newcomer jobs again.
+- **Owner approved:** 0 trust for a Checker that raises concerns about a quiz the code passed. The AI assistant had chosen 0 instead of +5, so that always answering "fail" earns nothing.
