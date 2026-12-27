@@ -1,0 +1,20 @@
+# AI log: Lane B
+
+An AI assistant writes code and tests from the project owner's instructions. This log is updated as each decision or correction happens, not at the end.
+
+## Design set by the project owner
+
+- Attacks use only the public HTTP API, with no database access or special server mode, and run only on `localhost`.
+- Each attack prints what was attempted, the network's response, reputation before and after, and the result, all from real server responses.
+- An attack that gets through is reported. Tests and attacks are never weakened to get a pass.
+- The fake reviews attack has two versions: reviews with no job behind them, then fake accounts giving each other jobs.
+- The bad work attack is a rival Writer that returns wrong answers with made-up quotes.
+- Everything must run on Windows in mock mode with no API key.
+- If time runs short, keep all three attacks and simplify the web page first.
+
+## Step 1: verifier
+
+- **Used for:** writing `verifier/` and its tests from contract v0.
+- **AI got wrong:** it said the test tools were ready after checking only their version numbers. The first run failed because the installed `pytest-asyncio` 0.26.0 does not work with pytest 9.2.0. Tests now run with that plugin switched off.
+- **Owner changed:** the AI proposed building the verifier first and the cheat tests after a pause. The owner had both done together, still as two commits.
+- **Owner corrected:** the AI's log left out the owner's designs and corrections. The owner asked for them to be recorded as they happen.
