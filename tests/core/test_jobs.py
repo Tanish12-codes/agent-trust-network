@@ -12,76 +12,13 @@ from agents.runner import AgentRunner
 from network import jobs, trust
 from network.app import create_app
 from network.database import transaction
+from team import BAD_QUIZ, CHAPTER, CONCERN, GOOD_QUIZ, PASS, Team, code, set_trust
 from verifier import verify_quiz
-
-CHAPTER = jobs.SAMPLE_CHAPTER.read_text("utf-8")
-GOOD_QUIZ = mock.write_quiz(CHAPTER, mock.find_facts(CHAPTER), 2)
-BAD_QUIZ = {"questions": [
-    {**GOOD_QUIZ["questions"][0], "source_quote": "Corn is blue."},
-    GOOD_QUIZ["questions"][1],
-]}
-PASS = {"passed": True, "concerns": []}
-CONCERN = {"passed": False, "concerns": [{"index": 0, "reason": "Misleading"}]}
-
-
-def code(reply):
-    return reply.json()["error"]["code"]
-
-
-class Team:
-    """Drives the test agents through a job, one step at a time."""
-
-    def __init__(self, http, join, new_job, writers=2):
-        self.http = http
-        self.researcher = join("Researcher-1", "research")
-        self.checker = join("Checker-1", "check_quiz")
-        self.writers = {}
-        for number in range(1, writers + 1):
-            writer = join(f"Writer-{number}")
-            self.writers[writer.agent_id] = writer
-        self.job_id = new_job().json()["job_id"]
-        self.finish(self.researcher, {"facts": mock.find_facts(CHAPTER)})
-
-    def finish(self, agent, result):
-        """Accept the agent's offered task and submit this result."""
-        [task] = [t for t in agent.tasks() if t["state"] == "offered"]
-        assert agent.answer("accept", task).status_code == 200
-        return self.submit(agent, task, result)
-
-    @staticmethod
-    def submit(agent, task, result):
-        return agent.answer("submit", task, result=result, mode="mock", why="Test")
-
-    def write(self, quiz):
-        """Invite the first available Writer and have it submit this quiz."""
-        [task] = self.researcher.tasks()
-        writer = self.writers[task["input"]["candidates"][0]["agent_id"]]
-        self.researcher.answer("invite", task, recipient=writer.agent_id, reason="Ok")
-        return writer, self.finish(writer, quiz)
-
-    def check(self, opinion):
-        return self.finish(self.checker, opinion)
-
-    def job(self):
-        return self.http.get(f"/jobs/{self.job_id}").json()
-
-    def trust(self, agent):
-        return self.http.get(f"/agents/{agent.agent_id}").json()["trust"][agent.skill]
-
-    def events(self, kind):
-        found = self.http.get("/events", params={"job_id": self.job_id}).json()["events"]
-        return [event for event in found if event["type"] == kind]
 
 
 @pytest.fixture
 def team(http, join, new_job):
     return Team(http, join, new_job)
-
-
-def set_trust(settings, agent, score):
-    with transaction(settings.database) as db:
-        db.execute("UPDATE skill_trust SET score = ? WHERE agent_id = ?",
-                   (score, agent.agent_id))
 
 
 def test_a_good_job_publishes_the_quiz_and_raises_trust(team):

@@ -82,3 +82,12 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 - **Not built yet:** the rules that only trusted partners give trust, at most 15 points each and none for the same owner. Do not measure fake accounts until I report them ready.
 - **Also not built yet:** newcomer jobs, reviews, pause and stop.
 - The server refuses a `network.db` made by an older version and says to rename it.
+
+## A-011: trust limits and reviews are ready to attack
+
+`A-011 | 28 Dec 23:55 IST | READY | sections 7 and 8 | build step 4a commit | python -m pytest tests/core/test_trust.py`
+
+- **Works now:** only partners with 40 or more give trust, one partner gives at most 15 points, the same owner gives none, and the `review` action.
+- **You can write now:** the fake accounts and fake reviews attacks. Please measure 1, 5 and 20 fake accounts through the public API. My test for 20 fakes puts finished jobs straight into the database, so yours is the real evidence.
+- When a gain is blocked, the log has a `trust_changed` event with a change of 0 and the reason.
+- **Not built yet:** newcomer jobs, pause and stop.

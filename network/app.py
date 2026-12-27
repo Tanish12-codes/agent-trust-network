@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from network import jobs, registry, trust
+from network import jobs, registry, reviews, trust
 from network.config import Settings
 from network.database import create_tables, reading, transaction
 from network.errors import ApiError
@@ -92,12 +92,13 @@ def create_app(settings: Settings) -> FastAPI:
         with reading(settings.database) as db:
             found = registry.find_agent(db, agent_id)
             changes = trust.history(db, agent_id)
+            given = reviews.reviews_of(db, agent_id)
         if found is None:
             raise ApiError("not_found", "No agent has this ID")
         return {
             **registry.public_view(found, settings.online_seconds),
             "trust_history": changes,
-            "reviews": [],  # Reviews arrive in build step 4.
+            "reviews": given,
         }
 
     @app.post("/agents/{agent_id}/approve", dependencies=[Depends(operator_only)])
