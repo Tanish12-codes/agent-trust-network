@@ -13,10 +13,14 @@ RETRY_SECONDS = 3
 
 
 class AgentRunner:
-    def __init__(self, client: NetworkClient, profile: dict, poll_seconds=1):
+    def __init__(
+        self, client: NetworkClient, profile: dict, poll_seconds=1, think_seconds=0
+    ):
         self._client = client
         self._profile = profile
         self._poll_seconds = poll_seconds
+        self._think_seconds = think_seconds  # Makes mock work slow enough to stop.
+        self._halted: list[str] = []  # Cancelled work the network is not told of yet.
         self._running: dict[str, asyncio.Task] = {}  # Work in progress, by task ID.
         self._seen: set[str] = set()  # Offers already answered.
 
@@ -25,18 +29,35 @@ class AgentRunner:
         while True:
             try:
                 if not registered:
-                    await self._client.send("register", self._profile)
-                    registered = True
-                    self._say(f"joined as {self._client.agent_id}")
-                reply = await self._client.send("poll", {})
-                self._cancel_missing(reply["tasks"])
+                    registered = await self._register()
+                    if not registered:
+                        await asyncio.sleep(RETRY_SECONDS)
+                        continue
+                halted = self._halted[:]
+                reply = await self._client.send("poll", {"halted": halted})
+                self._halted = self._halted[len(halted):]
+                if await self._cancel_missing(reply["tasks"]):
+                    continue  # Tell the network at once.
                 for task in reply["tasks"]:
                     await self._handle(task)
                 await asyncio.sleep(self._poll_seconds)
             except httpx.TransportError:
                 self._say("no answer from the network, trying again")
-                self._cancel_missing([])
+                await self._cancel_missing([])
                 await asyncio.sleep(RETRY_SECONDS)
+
+    async def _register(self) -> bool:
+        """Join the network. False means it is stopped, so try again later."""
+        try:
+            await self._client.send("register", self._profile)
+        except Refused as refusal:
+            if refusal.code == "network_stopped":
+                self._say("is waiting, because the network is stopped")
+                return False
+            if refusal.code != "agent_paused":  # A paused agent is already known.
+                raise
+        self._say(f"joined as {self._client.agent_id}")
+        return True
 
     async def _handle(self, task: dict) -> None:
         if task["state"] == "offered" and task["task_id"] not in self._seen:
@@ -85,6 +106,7 @@ class AgentRunner:
         steps = {"research": self._research, "invite": self._invite,
                  "write": self._write, "check": self._check}
         try:
+            await asyncio.sleep(self._think_seconds)
             await steps[task["kind"]](task)
         except Refused as refusal:
             self._say(f"was refused: {refusal}")
@@ -134,15 +156,20 @@ class AgentRunner:
         )
         self._say(f"invited {ranked[0]['name']}. {reason}")
 
-    def _cancel_missing(self, tasks: list[dict]) -> None:
-        """Stop work on any task the network no longer lists."""
+    async def _cancel_missing(self, tasks: list[dict]) -> bool:
+        """Stop work on any task the network no longer lists. True if any was."""
         listed = {task["task_id"] for task in tasks}
-        for task_id in list(self._running):
-            if task_id not in listed:
-                work = self._running.pop(task_id)
-                if not work.done():
-                    work.cancel()
-                    self._say(f"cancelled {task_id}")
+        stopped = False
+        for task_id in [one for one in self._running if one not in listed]:
+            work = self._running.pop(task_id)
+            if work.done():
+                continue
+            work.cancel()
+            await asyncio.wait([work])  # Only report work that has really ended.
+            self._halted.append(task_id)
+            self._say(f"stopped working on {task_id}")
+            stopped = True
+        return stopped
 
     def _say(self, text: str) -> None:
         print(f"{self._profile['name']} {text}", flush=True)

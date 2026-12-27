@@ -74,7 +74,7 @@ def public_view(agent: dict, online_seconds: int) -> dict:
         for skill in agent["skills"]
     }
     shown = ("agent_id", "name", "owner", "public_key", "skills",
-             "permissions", "status", "trust", "failures",
+             "permissions", "status", "pause_id", "trust", "failures",
              "active_jobs")
     return {
         **{name: agent[name] for name in shown},

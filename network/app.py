@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from network import jobs, registry, reviews, trust
+from network import control, jobs, registry, reviews, trust
 from network.config import Settings
 from network.database import create_tables, reading, transaction
 from network.errors import ApiError
@@ -37,10 +37,21 @@ class NewJob(BaseModel):
     chapter: str | None = Field(default=None, max_length=20_000)
 
 
-class Approval(BaseModel):
+class Reason(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    skill: str
     reason: Text
+
+
+class Approval(Reason):
+    skill: str
+
+
+class ResumeNetwork(Reason):
+    stop_id: int
+
+
+class ResumeAgent(Reason):
+    pause_id: int
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -70,10 +81,11 @@ def create_app(settings: Settings) -> FastAPI:
     def status():
         with reading(settings.database) as db:
             agents = db.execute("SELECT COUNT(*) FROM agents").fetchone()[0]
+            stop_id = control.find_stop_id(db)
             active = [j for j in jobs.list_jobs(db) if j["state"] in jobs.ACTIVE_STATES]
         return {
-            "network_status": "running",  # Stopping arrives in build step 5.
-            "stop_id": None,
+            "network_status": "running" if stop_id is None else "stopped",
+            "stop_id": stop_id,
             "time": int(time.time()),
             "agents": agents,
             "active_jobs": len(active),
@@ -107,9 +119,32 @@ def create_app(settings: Settings) -> FastAPI:
             found = trust.approve(db, agent_id, approval.skill, approval.reason)
         return registry.public_view(found, settings.online_seconds)
 
+    @app.post("/agents/{agent_id}/pause", dependencies=[Depends(operator_only)])
+    def pause_agent(agent_id: str, request: Reason):
+        with transaction(settings.database) as db:
+            found = control.pause_agent(db, settings, agent_id, request.reason)
+        return registry.public_view(found, settings.online_seconds)
+
+    @app.post("/agents/{agent_id}/resume", dependencies=[Depends(operator_only)])
+    def resume_agent(agent_id: str, request: ResumeAgent):
+        with transaction(settings.database) as db:
+            found = control.resume_agent(db, agent_id, request.pause_id, request.reason)
+        return registry.public_view(found, settings.online_seconds)
+
+    @app.post("/control/stop", dependencies=[Depends(operator_only)])
+    def stop(request: Reason):
+        with transaction(settings.database) as db:
+            return control.stop_network(db, request.reason)
+
+    @app.post("/control/resume", dependencies=[Depends(operator_only)])
+    def resume(request: ResumeNetwork):
+        with transaction(settings.database) as db:
+            return control.resume_network(db, request.stop_id, request.reason)
+
     @app.post("/jobs", status_code=201, dependencies=[Depends(operator_only)])
     def new_job(job: NewJob):
         with transaction(settings.database) as db:
+            control.require_running(db)
             return jobs.public_view(jobs.create_job(
                 db, settings, job.title, job.question_count, job.chapter))
 

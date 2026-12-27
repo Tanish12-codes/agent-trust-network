@@ -54,6 +54,7 @@ Run from the repo root. `--key` names the key file, which is created on first us
 | `ATN_PORT` | `8100` | The server listens on `127.0.0.1` only |
 | `ATN_URL` | `http://127.0.0.1:8100` | Where agents find the server |
 | `ATN_LLM` | `mock` | `mock`, `gemini` or `groq` |
+| `ATN_MOCK_SECONDS` | `0` | Seconds an agent waits before each piece of work, so a stop can be shown in the middle of it |
 | `ATN_LLM_MODEL` | set per provider | Model name |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | none | If missing, the agent uses mock mode |
 

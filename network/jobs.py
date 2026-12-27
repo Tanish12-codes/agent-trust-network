@@ -28,6 +28,7 @@ SKILL_FOR = {"research": "research", "invite": "research",
              "write": "write_quiz", "check": "check_quiz"}
 MAX_WRITER_ATTEMPTS = 3
 MISSED_DEADLINE = -5
+MOST_HALTED = 50
 
 
 # --- Creating and reading jobs ---
@@ -219,7 +220,7 @@ def _candidates(db, settings: Settings, job_id: str, kind: str) -> list[dict]:
     used = {
         row["agent_id"] for row in db.execute(
             "SELECT agent_id FROM tasks WHERE job_id = ?"
-            " AND state IN ('failed', 'expired', 'declined', 'cancelled')", (job_id,))
+            " AND state IN ('failed', 'expired', 'declined')", (job_id,))
     }
     job = find_job(db, job_id)
     blocked_owners = set()
@@ -272,10 +273,7 @@ def _expire_task(db, job_id: str) -> None:
     if task is None or task["expires_at"] > time.time():
         return
     close_task(db, task, "expired")
-    if task["kind"] == "write" and task["state"] == "accepted":
-        update_job(db, job_id, state="inviting", writer=None)
-    elif task["kind"] == "check":
-        update_job(db, job_id, checker=None)
+    _free_place(db, task)
     answered = task["state"] == "accepted"
     add_event(
         db, "task_expired", f"{agent_name(db, task['agent_id'])} lost its {task['kind']} task",
@@ -287,6 +285,87 @@ def _expire_task(db, job_id: str) -> None:
     if answered:
         trust.change(db, job_id, task["agent_id"], SKILL_FOR[task["kind"]],
                      MISSED_DEADLINE, "It accepted a task but did not deliver in time")
+
+
+def _free_place(db, task: dict) -> None:
+    """Put the job back to where it can look for a replacement."""
+    if task["state"] != "accepted":
+        return
+    if task["kind"] == "research":
+        update_job(db, task["job_id"], researcher=None)
+    elif task["kind"] == "write":
+        update_job(db, task["job_id"], state="inviting", writer=None)
+    elif task["kind"] == "check":
+        update_job(db, task["job_id"], checker=None)
+
+
+# --- Stopping ---
+
+def stop_all(db) -> int:
+    """Stop every active job for good and return how many there were."""
+    active = [job for job in list_jobs(db) if job["state"] in ACTIVE_STATES]
+    for job in active:
+        _cancel_task(db, _open_task(db, job["job_id"]), "The whole network was stopped")
+        update_job(db, job["job_id"], state="stopped", reason="network_stopped")
+        add_event(db, "job_stopped", f"The job was stopped: {job['title']}",
+                  "The operator stopped everything", actor="network",
+                  job_id=job["job_id"])
+    return len(active)
+
+
+def release_tasks_of(db, settings: Settings, agent_id: str) -> None:
+    """Take back a paused agent's tasks and look for someone else."""
+    rows = db.execute(
+        "SELECT * FROM tasks WHERE agent_id = ? AND state IN ('offered', 'accepted')",
+        (agent_id,),
+    ).fetchall()
+    for task in map(dict, rows):
+        _cancel_task(db, task, "The agent was paused")
+        _free_place(db, task)
+        if task["kind"] == "write" and task["state"] == "accepted":
+            # Being paused is not a failed attempt.
+            db.execute("UPDATE jobs SET writer_attempts = writer_attempts - 1"
+                       " WHERE job_id = ?", (task["job_id"],))
+        advance(db, settings, task["job_id"])
+
+
+def _cancel_task(db, task: dict | None, why: str) -> None:
+    if task is None:
+        return
+    close_task(db, task, "cancelled")
+    add_event(
+        db, "task_cancelled",
+        f"{agent_name(db, task['agent_id'])} lost its {task['kind']} task", why,
+        actor="network", subject=task["agent_id"], job_id=task["job_id"],
+        data={"task_id": task["task_id"]},
+    )
+
+
+def note_halted(db, message: dict) -> None:
+    """Log the agent's own claim that it has stopped working on closed tasks."""
+    body = message["body"]
+    halted = body.get("halted", [])
+    if (
+        not set(body) <= {"halted"}
+        or not isinstance(halted, list)
+        or len(halted) > MOST_HALTED
+        or not all(isinstance(task_id, str) for task_id in halted)
+    ):
+        raise ApiError("malformed", "halted must be a short list of task IDs")
+    for task_id in halted:
+        is_new = db.execute(
+            "UPDATE tasks SET halted = 1 WHERE task_id = ? AND agent_id = ?"
+            " AND halted = 0 AND state IN ('cancelled', 'expired')",
+            (task_id, message["sender"]),
+        ).rowcount
+        if is_new:
+            task = _find_task(db, task_id)
+            add_event(
+                db, "work_halted",
+                f"{agent_name(db, message['sender'])} says it stopped working",
+                "Its task was taken away", actor=message["sender"],
+                job_id=task["job_id"], data={"task_id": task_id},
+            )
 
 
 # --- Tasks ---

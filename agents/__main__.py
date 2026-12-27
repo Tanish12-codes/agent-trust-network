@@ -31,7 +31,7 @@ async def run(args) -> None:
         await AgentRunner(client, {
             "public_key": client.public_key, "name": args.name,
             "owner": args.owner, "skills": skills, "permissions": permissions,
-        }).run()
+        }, think_seconds=float(os.environ.get("ATN_MOCK_SECONDS", "0"))).run()
 
 
 def main() -> None:
