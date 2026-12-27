@@ -24,7 +24,17 @@ class NetworkClient:
     async def send(self, action, body, recipient="network", job_id=None) -> dict:
         """Sign and send one message. Raise Refused if the network says no."""
         envelope = make_envelope(self._key, action, body, recipient, job_id)
-        reply = await self._http.post("/messages", json=envelope)
+        return self._read(await self._http.post("/messages", json=envelope))
+
+    async def get_agent(self, agent_id: str) -> dict:
+        """Look up another agent, and check that its key matches its ID."""
+        agent = self._read(await self._http.get(f"/agents/{agent_id}"))
+        if agent_id_for(agent["public_key"]) != agent_id:
+            raise Refused("bad_reply", "The agent's key does not match its ID")
+        return agent
+
+    @staticmethod
+    def _read(reply: httpx.Response) -> dict:
         if reply.is_success:
             return reply.json()
         try:

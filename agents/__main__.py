@@ -11,11 +11,9 @@ import httpx
 from dotenv import load_dotenv
 
 from agents.client import NetworkClient, Refused
+from agents.runner import AgentRunner
 from shared.identity import load_or_create_key
 from shared.paths import data_dir
-
-POLL_SECONDS = 1
-RETRY_SECONDS = 3
 
 # What each role can do (skills) and may do (permissions).
 ROLES = {
@@ -30,22 +28,10 @@ async def run(args) -> None:
     skills, permissions = ROLES[args.role]
     async with httpx.AsyncClient(base_url=url, timeout=5) as http:
         client = NetworkClient(load_or_create_key(args.key), http)
-        profile = {
+        await AgentRunner(client, {
             "public_key": client.public_key, "name": args.name,
             "owner": args.owner, "skills": skills, "permissions": permissions,
-        }
-        registered = False
-        while True:
-            try:
-                if not registered:
-                    await client.send("register", profile)
-                    registered = True
-                    print(f"{args.name} joined as {client.agent_id}", flush=True)
-                await client.send("poll", {})
-                await asyncio.sleep(POLL_SECONDS)
-            except httpx.TransportError:
-                print(f"No answer from {url}. Trying again.", flush=True)
-                await asyncio.sleep(RETRY_SECONDS)
+        }).run()
 
 
 def main() -> None:

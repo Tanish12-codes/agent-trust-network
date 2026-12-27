@@ -74,12 +74,12 @@ def public_view(agent: dict, online_seconds: int) -> dict:
         for skill in agent["skills"]
     }
     shown = ("agent_id", "name", "owner", "public_key", "skills",
-             "permissions", "status", "trust", "failures")
+             "permissions", "status", "trust", "failures",
+             "active_jobs")
     return {
         **{name: agent[name] for name in shown},
         "online": online,
         "eligible": eligible,
-        "active_jobs": 0,  # Jobs arrive in build step 3.
     }
 
 
@@ -128,6 +128,11 @@ def _from_row(db, row) -> dict:
     ).fetchall()
     agent["trust"] = {score["skill"]: score["score"] for score in scores}
     agent["failures"] = {score["skill"]: score["failures"] for score in scores}
+    agent["active_jobs"] = db.execute(
+        "SELECT COUNT(*) FROM tasks"
+        " WHERE agent_id = ? AND state IN ('offered', 'accepted')",
+        (agent["agent_id"],),
+    ).fetchone()[0]
     agent["skills"] = json.loads(agent["skills"])
     agent["permissions"] = json.loads(agent["permissions"])
     return agent

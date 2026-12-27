@@ -6,7 +6,7 @@ The order of the checks is fixed by CONTRACT.md, section 3.
 import sqlite3
 import time
 
-from network import registry
+from network import jobs, registry
 from network.config import Settings
 from network.database import reading, transaction
 from network.errors import ApiError
@@ -27,10 +27,11 @@ def handle_message(settings: Settings, raw: bytes) -> dict:
         _check_sender(settings, envelope, message)
         _use_nonce(settings, message)
         proven = True
-        if message["recipient"] != "network":
-            raise ApiError("wrong_recipient", "This action must be sent to the network")
+        # Only an invitation is addressed to another agent.
+        if (message["recipient"] == "network") == (message["action"] == "invite"):
+            raise ApiError("wrong_recipient", "This action has the wrong recipient")
         with transaction(settings.database) as db:
-            return {"ok": True, **_act(db, settings, message)}
+            return {"ok": True, **_act(db, settings, message, envelope)}
     except ApiError as error:
         _log_refusal(settings, message, proven, error)
         raise
@@ -79,7 +80,7 @@ def _use_nonce(settings: Settings, message: dict) -> None:
         raise ApiError("replayed", "This message was already received") from None
 
 
-def _act(db, settings: Settings, message: dict) -> dict:
+def _act(db, settings: Settings, message: dict, envelope: dict) -> dict:
     action, sender = message["action"], message["sender"]
     if action == "register":
         agent = registry.register(db, sender, message["body"])
@@ -91,17 +92,27 @@ def _act(db, settings: Settings, message: dict) -> dict:
             "agent_status": agent["status"],
             "network_status": "running",  # Stopping arrives in build step 5.
             "trust": agent["trust"],
-            "tasks": [],  # Jobs arrive in build step 3.
+            "tasks": jobs.open_tasks(db, settings, sender),
         }
+    if action == "accept":
+        return jobs.accept(db, settings, message)
+    if action == "decline":
+        return jobs.decline(db, settings, message)
+    if action == "invite":
+        return jobs.invite(db, settings, message, envelope)
+    if action == "submit":
+        return jobs.submit(db, settings, message, envelope)
     raise ApiError("malformed", "Unknown action")
 
 
 def _log_refusal(settings, message, proven: bool, error: ApiError) -> None:
     """Log it. The named sender is only the actor if its own key proved it."""
     sender = message["sender"] if message else None
+    late_result = proven and message["action"] == "submit"
     with transaction(settings.database) as db:
         add_event(
-            db, "message_rejected", "The network refused a message", error.message,
+            db, "result_rejected" if late_result else "message_rejected",
+            "The network refused a message", error.message,
             actor=sender if proven else None,
             data={"code": error.code, "claimed_sender": sender},
         )

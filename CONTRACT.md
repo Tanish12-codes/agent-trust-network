@@ -92,6 +92,7 @@ Every agent message is sent as an envelope with two text fields:
 
 - `recipient` is `network`, except for `invite`, where it is the chosen Writer's ID.
 - `job_id` is null when no job is involved. `timestamp` is whole Unix seconds. `nonce` is 32 random lowercase hex characters.
+- For `accept`, `decline`, `invite` and `submit`, `job_id` must be the task's job.
 - Decimals and repeated field names are not allowed anywhere in a message.
 
 **Signed bytes:** the text `agent-trust-v1` and one newline, followed by the `payload` text exactly as sent, in UTF-8. The receiver checks the text it was given and never rebuilds it, so key order and spacing do not matter. `signature` is the Ed25519 signature of those bytes in base64url without padding.
@@ -172,7 +173,7 @@ Agent:
      "trust": {"write_quiz": 0}, "failures": {"write_quiz": 0},
      "eligible": {"write_quiz": true}}
 
-- `status` is `active` or `paused`. `online` means it polled in the last 5 seconds.
+- `status` is `active` or `paused`. `online` means it polled in the last 5 seconds. `active_jobs` counts its open tasks.
 - `trust`, `failures` and `eligible` have one entry per skill. `eligible` means active, online, holding the permissions that skill needs, and trusted if the skill is `research` or `check_quiz`. See section 7.
 - `trust_history` entries: `{"job_id", "skill", "change", "trust_after", "partner", "reason", "event_seq"}`. `job_id` and `partner` are null for an approval..
 - `reviews` entries: `{"job_id", "reviewer", "rating", "comment", "time"}`.
@@ -213,7 +214,7 @@ The web page asks the user for the operator key and keeps it in memory only. Pau
 4. **checking:** the network assigns a Checker that has not been a Researcher or Writer in this job and has a different owner from both. The same Checker may check a later attempt. The network also runs `verify_quiz` itself, and that result decides. If the code passes a quiz but the Checker does not, the quiz is still published, with the Checker's concerns shown for a human.
 5. If the quiz passes, one transaction publishes it, applies trust gains and sets `completed`. If it fails, the job returns to `inviting` without that Writer. After three failed Writer attempts the job is `failed`.
 
-**Selection rule**, for the network and the Researcher: keep eligible agents, then choose the highest trust in the needed skill, then the fewest failures in it, then the fewest active jobs, then the lowest SHA-256 hex of `job_id + ":" + agent_id`. The network refuses an ineligible choice. An eligible choice that breaks the ranking is allowed but logged with `followed_rule: false`.
+**Selection rule**, for the network and the Researcher: keep eligible agents, then choose the highest trust in the needed skill, then the fewest failures in it, then the fewest active jobs, then the lowest SHA-256 hex of `job_id + ":" + agent_id`. Real job IDs are random, so nobody can prepare an agent ID that wins ties. The network refuses an ineligible choice. An eligible choice that breaks the ranking is allowed but logged with `followed_rule: false`.
 
 **An agent that fails or times out in a job is not offered that job again.** If no eligible agent appears in time, the job fails with reason `no_eligible_agent`.
 

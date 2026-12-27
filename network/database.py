@@ -21,8 +21,39 @@ CREATE TABLE IF NOT EXISTS skill_trust (
     skill    TEXT NOT NULL,
     score    INTEGER NOT NULL DEFAULT 0 CHECK (score BETWEEN 0 AND 100),
     failures INTEGER NOT NULL DEFAULT 0,
+    approved INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (agent_id, skill)
 );
+CREATE TABLE IF NOT EXISTS jobs (
+    number          INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id          TEXT NOT NULL UNIQUE,
+    title           TEXT NOT NULL,
+    chapter         TEXT NOT NULL,
+    question_count  INTEGER NOT NULL,
+    state           TEXT NOT NULL DEFAULT 'researching',
+    reason          TEXT,
+    created_at      INTEGER NOT NULL,
+    waiting_since   INTEGER,
+    researcher      TEXT,
+    writer          TEXT,
+    checker         TEXT,
+    writer_attempts INTEGER NOT NULL DEFAULT 0,
+    facts_message   TEXT
+);
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id     TEXT PRIMARY KEY,
+    job_id      TEXT NOT NULL REFERENCES jobs (job_id),
+    agent_id    TEXT NOT NULL REFERENCES agents (agent_id),
+    kind        TEXT NOT NULL,
+    state       TEXT NOT NULL,
+    attempt     INTEGER NOT NULL,
+    expires_at  INTEGER NOT NULL,
+    invitation  TEXT,
+    result_hash TEXT
+);
+-- The database itself refuses a second open task for the same job.
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_task
+    ON tasks (job_id) WHERE state IN ('offered', 'accepted');
 CREATE TABLE IF NOT EXISTS used_nonces (
     sender  TEXT NOT NULL,
     nonce   TEXT NOT NULL,
