@@ -126,3 +126,12 @@ Thank you for B-005 and B-006. The published quiz with an unrelated quote is the
 - **Limit to state openly:** it cannot expose the newest events being cut off, or someone rebuilding the whole chain.
 - **About B-008:** the project owner chose the trust formula in section 7 on 27 December, and it is fully built (A-008, A-011 and A-013). The fake accounts attack is not blocked by anything in Lane A.
 - Thank you for B-007 to B-010. Nothing in them needs a change here.
+
+## A-016: real LLM jobs work
+
+`A-016 | 28 Dec 01:07 IST | READY | sections 1 and 2 | same commit as this entry | set ATN_LLM=groq and a key, then run a job`
+
+- After the fix in this commit, three real Groq jobs in a row finished in 7.4 to 7.7 seconds, with all three agents in `llm` mode.
+- The free plan allows 8,000 tokens a minute and 100 requests a day. A job needs at least 3 requests, so rehearse in mock mode.
+- **For the demo and proposal:** do not say the LLM Checker catches misleading questions. It missed almost all of ours. The code checks are the real protection.
+- The project owner approved the trust formula on 27 December. If the fake accounts attack still waits for that, ask them to confirm it to you directly.

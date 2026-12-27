@@ -20,6 +20,11 @@ SCHEMA = {"type": "object"}
 SENTENCE = "Oru keeps bees behind the schoolhouse."
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(llm_module, "RETRY_SECONDS", 0)
+
+
 def answer_as(provider, value):
     text = value if isinstance(value, str) else json.dumps(value)
     if provider == "gemini":
@@ -75,6 +80,33 @@ def test_every_problem_falls_back_to_mock_and_hides_the_key(handler, reason):
         CHAPTER, [{"fact": SENTENCE, "source_quote": SENTENCE}], 1), handler)
     assert (mode, verify_quiz(CHAPTER, result)["passed"]) == ("mock", True)
     assert reason in why and SECRET not in why
+
+
+def answers_in_turn(*replies):
+    waiting = list(replies)
+    return lambda _: waiting.pop(0)
+
+
+@pytest.mark.parametrize("problem", [
+    httpx.Response(429, headers={"retry-after": "0"}), httpx.Response(400),
+    httpx.Response(503, headers={"retry-after": "Mon, 28 Dec 2026 09:00:00 GMT"}),
+])
+def test_a_passing_problem_is_tried_again(problem):
+    good = answer_as("groq", {"facts": []})
+    handler = answers_in_turn(problem, problem, good)
+    assert run(lambda llm: llm.ask("Do it", {}, SCHEMA), handler) == {"facts": []}
+
+
+def test_a_wrong_key_is_not_tried_again():
+    with pytest.raises(LLMUnavailable, match="HTTP 401"):
+        run(lambda llm: llm.ask("Do it", {}, SCHEMA), answers_in_turn(httpx.Response(401)))
+
+
+def test_a_long_wait_falls_back_in_time(monkeypatch):
+    monkeypatch.setattr(llm_module, "CALL_SECONDS", 0.05)
+    _, mode, why = run(lambda llm: Worker(llm).find_facts(CHAPTER),
+                       lambda _: httpx.Response(429, headers={"retry-after": "30"}))
+    assert mode == "mock" and "no answer" in why
 
 
 def test_a_slow_answer_falls_back(monkeypatch):

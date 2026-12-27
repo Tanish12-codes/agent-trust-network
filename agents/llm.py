@@ -10,8 +10,11 @@ import httpx
 DEFAULT_MODELS = {"gemini": "gemini-helium", "groq": "openai/gpt-oss-20b"}
 KEY_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
 
-# Well under the network's 60 second task limit, so there is time to fall back.
-CALL_SECONDS = 25
+# For one answer, including every retry. It is well under the network's 60 second
+# task limit, so there is time to fall back.
+CALL_SECONDS = 40
+MOST_TRIES = 3
+RETRY_SECONDS = 1  # Used when the provider does not say how long to wait.
 
 
 class LLMUnavailable(Exception):
@@ -31,7 +34,7 @@ class LLM:
         url, headers, body = build(self._api_key, self._model, instructions, data, schema)
         try:
             async with asyncio.timeout(CALL_SECONDS):
-                reply = await self._http.post(url, headers=headers, json=body, timeout=None)
+                reply = await self._post(url, headers, body)
         except TimeoutError:
             raise LLMUnavailable(f"no answer in {CALL_SECONDS} seconds") from None
         except httpx.HTTPError as error:
@@ -48,6 +51,28 @@ class LLM:
         if not isinstance(answer, dict):
             raise LLMUnavailable("the answer was not in the agreed form")
         return answer
+
+
+    async def _post(self, url: str, headers: dict, body: dict) -> httpx.Response:
+        """Send the request, and try again after a problem that may pass.
+
+        Free plans often reach a limit for a few seconds, and models sometimes
+        break the requested form, which Groq reports as HTTP 400.
+        """
+        for tries_left in reversed(range(MOST_TRIES)):
+            reply = await self._http.post(url, headers=headers, json=body, timeout=None)
+            may_pass = reply.status_code in (400, 429) or reply.status_code >= 500
+            if not may_pass or not tries_left:
+                break
+            await asyncio.sleep(_seconds_to_wait(reply))
+        return reply
+
+
+def _seconds_to_wait(reply: httpx.Response) -> float:
+    try:
+        return max(0.0, float(reply.headers.get("retry-after", RETRY_SECONDS)))
+    except ValueError:  # The header may also hold a date.
+        return RETRY_SECONDS
 
 
 def load_llm(http: httpx.AsyncClient) -> tuple[LLM | None, str]:
@@ -77,8 +102,11 @@ def _gemini_request(api_key, model, instructions, data, schema):
 
 def _groq_request(api_key, model, instructions, data, schema):
     url = "https://api.groq.com/openai/v1/chat/completions"
+    # These models think before answering, which uses up most of a free plan's
+    # tokens. The work here is simple, so a little thinking is enough.
+    thinking = {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
     return url, {"Authorization": f"Bearer {api_key}"}, {
-        "model": model,
+        "model": model, **thinking,
         "messages": [{"role": "system", "content": instructions},
                      {"role": "user", "content": json.dumps(data)}],
         "response_format": {"type": "json_schema", "json_schema": {
