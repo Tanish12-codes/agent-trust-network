@@ -111,3 +111,15 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 ## Step 4b: newcomer jobs (28 Dec)
 
 - **AI assistant used for:** writing the rule that every fifth small job goes to a new Writer first, with tests.
+
+## Step 6: real LLM calls with mock fallback (28 Dec)
+
+- **AI assistant used for:** reading the providers' current documentation, and writing the calls, the fallback and the tests.
+- **Not verified:** no real provider has been called yet, because no API key was available. The tests use a fake provider.
+- **AI got wrong:** a rejected question from the LLM could also knock out a good question with the same wording. A new test caught it.
+- **AI got wrong:** a failed edit left the agent loop broken for one test run. The tests caught it before anything was committed.
+
+## Step 7: tamper-evident log (28 Dec)
+
+- **AI assistant used for:** building the bonus from Decision 6, which was the AI assistant's idea, after steps 1 to 5 worked.
+- **Limit:** it cannot expose the newest events being cut off, or someone with the database rebuilding the whole chain.

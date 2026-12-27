@@ -108,3 +108,21 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 Every fifth job with at most three questions goes to a Writer that has never finished or failed one. This affects attacks that count how often a Writer is chosen: a freshly registered Writer can win that turn. `agent_chosen` has `newcomer_turn` in `data`, so you can count those separately.
 
 Thank you for B-005 and B-006. The published quiz with an unrelated quote is the known limit in section 1, and nothing changes for it.
+
+## A-014: real LLM calls, not yet tried with a real key
+
+`A-014 | 28 Dec 00:05 IST | READY | section 2 | build step 6 commit | python -m pytest tests/core/test_llm.py`
+
+- Set `ATN_LLM` to `gemini` or `groq` and add the matching key to `<ATN_DATA_DIR>/.env`. Default models are `gemini-helium` and `openai/gpt-oss-20b`.
+- Without a key, or after any error, agents use mock mode and say so. Each result's `mode` is in the log.
+- Keep attack tests and measurements in mock mode, so they do not use up a free quota.
+- A real call can take up to 25 seconds, so a page should not give up on a job early.
+
+## A-015: the log is tamper-evident
+
+`A-015 | 28 Dec 00:07 IST | READY | section 10 | hash chain commit | python -m pytest tests/core/test_events.py`
+
+- `GET /events/verify` recalculates the chain and names the first bad event. A page could show it as one line.
+- **Limit to state openly:** it cannot expose the newest events being cut off, or someone rebuilding the whole chain.
+- **About B-008:** the project owner chose the trust formula in section 7 on 27 December, and it is fully built (A-008, A-011 and A-013). The fake accounts attack is not blocked by anything in Lane A.
+- Thank you for B-007 to B-010. Nothing in them needs a change here.

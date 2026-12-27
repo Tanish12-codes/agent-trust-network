@@ -164,7 +164,7 @@ Open to read:
 | `GET /jobs` | `{"jobs": [job]}`, newest first |
 | `GET /jobs/{id}` | One job |
 | `GET /events?after=0&limit=200&job_id=&agent_id=` | `{"events": [event]}`, oldest first. `limit` is at most 500. |
-| `GET /events/verify` | `{"ok": bool, "checked": int, "first_bad_seq": int or null}`. Returns `not_built` until the bonus exists. |
+| `GET /events/verify` | `{"ok": bool, "checked": int, "first_bad_seq": int or null}`. |
 
 Agent:
 
@@ -274,7 +274,7 @@ A review is accepted only if the job is `completed`, the reviewer and subject bo
     {"seq": 42, "time_ms": 1798390812345, "type": "agent_chosen", "actor": "ag_...",
      "subject": "ag_...", "job_id": "job_1", "what": "Researcher-1 invited Writer-1",
      "why": "Highest write_quiz trust (5) of 2 eligible writers", "data": {},
-     "prev_hash": null, "hash": null}
+     "prev_hash": "9f2c...", "hash": "41ab..."}
 
 - `time_ms` is the server's clock in milliseconds.
 - `what` and `why` are always filled in. `actor` is an agent ID, `network`, `operator`, or null when the sender is unproven. The claimed ID then goes in `data.claimed_sender`.
@@ -282,7 +282,7 @@ A review is accepted only if the job is `completed`, the reviewer and subject bo
 - `trust_changed` has `skill`, `change`, `trust_after` and `partner` in `data`.
 - Reasons given by agents are their own claims and appear in `data.agent_reason`. Display them as plain text, never as HTML.
 - Keys, signatures and unpublished quizzes are never logged.
-- **Hash chain (bonus):** `prev_hash` and `hash` are null until it is built. Then `hash` is the SHA-256 hex of the event without `hash`, written as UTF-8 JSON with sorted keys and no spaces. The first `prev_hash` is 64 zeros. It exposes edits, but someone controlling the database could rebuild the whole chain.
+- **Hash chain (bonus):** `prev_hash` is the `hash` of the event before. `hash` is the SHA-256 hex of the event without `hash`, written as UTF-8 JSON with sorted keys and no spaces. The first `prev_hash` is 64 zeros. It exposes edited, removed or reordered events. It cannot expose newest events cut off the end, and someone controlling the database could rebuild the whole chain.
 
 Types: `agent_registered`, `agent_approved`, `message_rejected`, `job_created`, `task_offered`, `task_accepted`, `task_declined`, `task_expired`, `task_cancelled`, `agent_chosen`, `result_accepted`, `result_rejected`, `quiz_verified`, `concern_raised`, `trust_changed`, `review_added`, `job_completed`, `job_failed`, `job_stopped`, `work_halted`, `agent_paused`, `agent_resumed`, `network_stopped`, `network_resumed`.
 

@@ -20,7 +20,7 @@ from network import control, jobs, registry, reviews, trust
 from network.config import Settings
 from network.database import create_tables, reading, transaction
 from network.errors import ApiError
-from network.events import list_events
+from network.events import list_events, verify_chain
 from network.messages import handle_message
 
 MAX_MESSAGE_BYTES = 64 * 1024
@@ -170,7 +170,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/events/verify")
     def verify_events():
-        raise ApiError("not_built", "The hash chain is a bonus that comes last")
+        with reading(settings.database) as db:
+            return verify_chain(db)
 
     # Last, because a mount at "/" catches every path the routes above did not.
     if WEB_FOLDER.is_dir():

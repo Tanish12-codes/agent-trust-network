@@ -4,8 +4,8 @@ import asyncio
 
 import httpx
 
-from agents import mock
 from agents.client import NetworkClient, Refused
+from agents.work import Worker
 from shared.envelope import read_message, signature_ok
 from shared.ranking import explain, rank
 
@@ -14,12 +14,14 @@ RETRY_SECONDS = 3
 
 class AgentRunner:
     def __init__(
-        self, client: NetworkClient, profile: dict, poll_seconds=1, think_seconds=0
+        self, client: NetworkClient, profile: dict, worker: Worker | None = None,
+        poll_seconds=1, think_seconds=0,
     ):
         self._client = client
         self._profile = profile
+        self._worker = worker or Worker()  # Without an LLM, it uses mock mode.
         self._poll_seconds = poll_seconds
-        self._think_seconds = think_seconds  # Makes mock work slow enough to stop.
+        self._think_seconds = think_seconds  # Makes work slow enough to stop.
         self._halted: list[str] = []  # Cancelled work the network is not told of yet.
         self._running: dict[str, asyncio.Task] = {}  # Work in progress, by task ID.
         self._seen: set[str] = set()  # Offers already answered.
@@ -119,29 +121,25 @@ class AgentRunner:
             self._say(f"could not finish: {type(error).__name__}: {error}")
 
     async def _research(self, task: dict) -> None:
-        facts = mock.find_facts(task["input"]["chapter"])
-        await self._submit(task, {"facts": facts},
-                           f"Took {len(facts)} facts, each with its sentence")
+        await self._submit(task, *await self._worker.find_facts(task["input"]["chapter"]))
 
     async def _write(self, task: dict) -> None:
         message = await self._read_signed(task, "facts_message")
-        details = task["input"]
-        quiz = mock.write_quiz(details["chapter"], message["body"]["result"]["facts"],
-                               details["question_count"])
-        await self._submit(task, quiz, "Made one question from each of the first facts")
+        await self._submit(task, *await self._worker.write_quiz(
+            task["input"]["chapter"], message["body"]["result"]["facts"],
+            task["input"]["question_count"]))
 
     async def _check(self, task: dict) -> None:
         message = await self._read_signed(task, "quiz_message")
-        opinion = mock.check_quiz(task["input"]["chapter"], message["body"]["result"])
-        await self._submit(
-            task, opinion, "Every question looks supported" if opinion["passed"]
-            else f"Found {len(opinion['concerns'])} question(s) to worry about")
+        await self._submit(task, *await self._worker.check_quiz(
+            task["input"]["chapter"], message["body"]["result"]))
 
-    async def _submit(self, task: dict, result: dict, why: str) -> None:
+    async def _submit(self, task: dict, result: dict, mode: str, why: str) -> None:
         reply = await self._client.send("submit", {
-            "task_id": task["task_id"], "result": result, "mode": "mock", "why": why,
+            "task_id": task["task_id"], "result": result, "mode": mode, "why": why,
         }, job_id=task["job_id"])
-        self._say(f"finished a {task['kind']} task: {reply['outcome']}. {why}")
+        self._say(f"finished a {task['kind']} task in {mode} mode:"
+                  f" {reply['outcome']}. {why}")
 
     async def _invite(self, task: dict) -> None:
         """Choose a Writer with the ranking rule, then sign an invitation."""
