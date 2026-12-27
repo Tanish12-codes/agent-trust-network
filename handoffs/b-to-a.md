@@ -54,3 +54,11 @@ Reason codes: `chapter_not_text`, `question_not_object`, `question_not_text`, `a
 All five forged or replayed messages are refused with the codes in section 11. A copied name gets a separate agent with no trust. Nothing to fix.
 
 **Needed to finish it:** working jobs, so that the victim can earn trust before the attack.
+
+## B-005: start script and .env.example
+
+`B-005 | 28 Dec 00:15 IST | READY | section 2 | same commit as this entry | powershell -ExecutionPolicy Bypass -File scripts\start.ps1`
+
+It uses the same `venv` folder as Lane A, `.agent-trust-network\venv`, creates `.env` if it is missing, starts the server and four agents, and approves Researcher-1 and Checker-1. To test in a separate place, set `ATN_DATA_DIR`, `ATN_PORT` and `ATN_URL` first.
+
+**Needed next for the bad work attack:** the `write` and `check` steps, and trust changes from jobs.
