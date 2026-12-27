@@ -18,3 +18,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **AI got wrong:** it said the test tools were ready after checking only their version numbers. The first run failed because the installed `pytest-asyncio` 0.26.0 does not work with pytest 9.2.0. Tests now run with that plugin switched off.
 - **Owner changed:** the AI proposed building the verifier first and the cheat tests after a pause. The owner had both done together, still as two commits.
 - **Owner corrected:** the AI's log left out the owner's designs and corrections. The owner asked for them to be recorded as they happen.
+- **Owner's idea:** check whether a very short quote or a repeated question could cheat the v0 rules. Tests confirmed that both can.
+- **Used for:** finding more cheats that beat the v0 rules, and drafting request B-001.
+- **AI got wrong:** it first proposed a minimum and maximum quote length. While writing the tests it found that trimming a real quote still beat that, so B-001 asks for one whole sentence instead.
+- **Still open:** a real sentence that does not answer the question passes every rule in B-001.
