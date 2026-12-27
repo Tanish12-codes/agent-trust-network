@@ -1,29 +1,64 @@
 """The HTTP API. Each route is thin and hands over to another module."""
 
+import asyncio
+import hmac
+import logging
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from network import registry
+from network import jobs, registry, trust
 from network.config import Settings
-from network.database import create_tables, reading
+from network.database import create_tables, reading, transaction
 from network.errors import ApiError
+from network.events import list_events
 from network.messages import handle_message
 
 MAX_MESSAGE_BYTES = 64 * 1024
 WEB_FOLDER = Path(__file__).resolve().parent.parent / "web"
 
 
+Text = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+
+
+class NewJob(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: Text
+    question_count: int = Field(ge=1, le=10)
+    chapter: str | None = Field(default=None, max_length=20_000)
+
+
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    skill: str
+    reason: Text
+
+
 def create_app(settings: Settings) -> FastAPI:
     create_tables(settings.database)
-    app = FastAPI(title="Agent Trust Network")
+
+    @asynccontextmanager
+    async def lifespan(_):
+        ticking = asyncio.create_task(_keep_ticking(settings))
+        yield
+        ticking.cancel()
+
+    app = FastAPI(title="Agent Trust Network", lifespan=lifespan)
     _add_error_handlers(app)
+
+    def operator_only(x_operator_key: Annotated[str, Header()] = ""):
+        # compare_digest takes the same time wherever the first difference is.
+        if not hmac.compare_digest(x_operator_key.encode(), settings.operator_key.encode()):
+            raise ApiError("bad_operator_key", "The operator key is missing or wrong")
 
     @app.post("/messages")
     async def receive_message(request: Request):
@@ -35,11 +70,13 @@ def create_app(settings: Settings) -> FastAPI:
     def status():
         with reading(settings.database) as db:
             agents = db.execute("SELECT COUNT(*) FROM agents").fetchone()[0]
+            active = [j for j in jobs.list_jobs(db) if j["state"] in jobs.ACTIVE_STATES]
         return {
             "network_status": "running",  # Stopping arrives in build step 5.
+            "stop_id": None,
             "time": int(time.time()),
             "agents": agents,
-            "active_jobs": 0,  # Jobs arrive in build step 3.
+            "active_jobs": len(active),
         }
 
     @app.get("/agents")
@@ -54,18 +91,64 @@ def create_app(settings: Settings) -> FastAPI:
     def agent(agent_id: str):
         with reading(settings.database) as db:
             found = registry.find_agent(db, agent_id)
+            changes = trust.history(db, agent_id)
         if found is None:
             raise ApiError("not_found", "No agent has this ID")
         return {
             **registry.public_view(found, settings.online_seconds),
-            "trust_history": [],  # Trust and reviews arrive in build step 4.
-            "reviews": [],
+            "trust_history": changes,
+            "reviews": [],  # Reviews arrive in build step 4.
         }
+
+    @app.post("/agents/{agent_id}/approve", dependencies=[Depends(operator_only)])
+    def approve_agent(agent_id: str, approval: Approval):
+        with transaction(settings.database) as db:
+            found = trust.approve(db, agent_id, approval.skill, approval.reason)
+        return registry.public_view(found, settings.online_seconds)
+
+    @app.post("/jobs", status_code=201, dependencies=[Depends(operator_only)])
+    def new_job(job: NewJob):
+        with transaction(settings.database) as db:
+            return jobs.public_view(jobs.create_job(
+                db, settings, job.title, job.question_count, job.chapter))
+
+    @app.get("/jobs")
+    def all_jobs():
+        with reading(settings.database) as db:
+            return {"jobs": [jobs.public_view(job) for job in jobs.list_jobs(db)]}
+
+    @app.get("/jobs/{job_id}")
+    def one_job(job_id: str):
+        with reading(settings.database) as db:
+            return jobs.public_view(jobs.find_job(db, job_id))
+
+    @app.get("/events")
+    def events(
+        after: Annotated[int, Query(ge=0, lt=2**63)] = 0,
+        limit: Annotated[int, Query(ge=1, le=500)] = 200,
+        job_id: str | None = None,
+        agent_id: str | None = None,
+    ):
+        with reading(settings.database) as db:
+            return {"events": list_events(db, after, limit, job_id, agent_id)}
+
+    @app.get("/events/verify")
+    def verify_events():
+        raise ApiError("not_built", "The hash chain is a bonus that comes last")
 
     # Last, because a mount at "/" catches every path the routes above did not.
     if WEB_FOLDER.is_dir():
         app.mount("/", StaticFiles(directory=WEB_FOLDER, html=True))
     return app
+
+
+async def _keep_ticking(settings: Settings) -> None:
+    while True:
+        try:
+            await run_in_threadpool(jobs.tick, settings)
+        except Exception:  # One bad moment must not stop every later tick.
+            logging.exception("The job timer hit a problem and will try again")
+        await asyncio.sleep(1)
 
 
 async def _read_limited(request: Request) -> bytes:

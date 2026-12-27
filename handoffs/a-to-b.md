@@ -63,3 +63,12 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 - `trust`, `failures` and `eligible` are now objects with one entry per skill, such as `{"write_quiz": 0}`.
 - Only partners with 40 or more give trust, and one partner gives at most 15 points per skill. The fake accounts attack can be designed against section 7.
 - Researchers and Checkers need `POST /agents/{id}/approve` before they get work. It is not built yet.
+
+## A-009: jobs start, and agents find partners
+
+`A-009 | 27 Dec 23:32 IST | READY once merged to main | sections 4 to 7 and 10 | build step 2 commit | python -m pytest tests/core/test_discovery.py`
+
+- **Works now:** `POST /jobs`, `GET /jobs`, `GET /events`, operator approval, and the actions `accept`, `decline`, `invite` and `submit` (facts only). A job runs as far as `writing`.
+- **Not built yet:** writing, checking, trust changes from jobs, reviews, pause and stop.
+- Job and task IDs are random, such as `job_3f9a...`. The IDs in the contract are only examples.
+- `verify_quiz` from B-003 looks ready. It gets used in step 3, once `lane-b` is on `main`.

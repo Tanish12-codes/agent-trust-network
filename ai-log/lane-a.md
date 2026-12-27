@@ -79,3 +79,9 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **Owner's reason:** registering again gives no benefit, and fake accounts do not help each other.
 - **Limit the AI assistant pointed out:** a bad Writer that registers again gains no trust, but it does lose its failure count and can get newcomer jobs again.
 - **Owner approved:** 0 trust for a Checker that raises concerns about a quiz the code passed. The AI assistant had chosen 0 instead of +5, so that always answering "fail" earns nothing.
+
+## Step 2: discovery with a rival Writer (27 Dec)
+
+- **AI assistant used for:** writing the job, approval, ranking and agent code with tests, and running the server, one Researcher and two Writers as separate processes.
+- **AI got wrong:** in its first agent loop, a Researcher whose chosen Writer had just gone offline never tried again. It noticed this while reviewing the code and fixed it. No automated test covers this yet.
+- **AI changed while building:** it had told the owner that agents cannot game the tie-break. That only holds if job IDs cannot be guessed, so real job IDs are random.
