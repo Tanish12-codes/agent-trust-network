@@ -87,3 +87,4 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Security check:** an agent whose name and owner contained script code joined the network. The page showed both as plain text and ran nothing.
 - **Owner's rule, used here:** attack buttons only if the contract has an endpoint for them. It has none, so the page shows the commands.
 - **AI got wrong:** it guessed the times of three handoff entries instead of reading the clock. They were corrected.
+- **Added:** a line that shows whether the activity log was edited. It was checked by changing one entry in a test database, and the page named that entry.

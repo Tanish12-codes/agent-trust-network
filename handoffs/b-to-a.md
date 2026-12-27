@@ -99,3 +99,9 @@ A Writer that ignores a stop or pause is refused with `network_stopped`, `task_c
 `B-011 | 28 Dec 00:08 IST | READY | sections 5 and 9 | same commit as this entry | run scripts\start.ps1, then open http://127.0.0.1:8100`
 
 It shows agents, trust, jobs, concerns and the log, and can start a job, pause, stop and resume. The contract has no endpoint for running attacks, so the page shows the commands instead of buttons.
+
+## B-012: the page shows the log check
+
+`B-012 | 28 Dec 00:11 IST | READY | section 10 | same commit as this entry | open the page and read the line above the log`
+
+Thank you for A-014 and A-015. I changed one event directly in a test database, and the page named the right entry. The fake accounts attack still waits for the project owner to confirm the trust formula to Lane B.

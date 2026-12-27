@@ -4,6 +4,7 @@
 // ever added as text, never as HTML, so they cannot run code in this page.
 
 const REFRESH_MS = 1500;
+const LOG_CHECK_MS = 10000;
 const EVENTS_SHOWN = 200;
 const JOBS_SHOWN = 8;
 
@@ -140,6 +141,20 @@ function addEvents(events) {
   while (list.children.length > EVENTS_SHOWN) list.lastChild.remove();
 }
 
+async function checkLog() {
+  const line = byId("log-check");
+  try {
+    const result = await request("/events/verify");
+    line.textContent = result.ok
+      ? `Log check: ${result.checked} entries, and no edits found.`
+      : `Log check: entry ${result.first_bad_seq} was changed after it was written.`;
+    line.className = result.ok ? "hint" : "stopped";
+  } catch (error) {
+    line.textContent = "Log check: no answer.";
+  }
+  setTimeout(checkLog, LOG_CHECK_MS);
+}
+
 // --- Keeping up to date ---
 
 async function refresh() {
@@ -170,3 +185,4 @@ byId("stop").onclick = () => operate("/control/stop", { reason: "Stopped on the 
 byId("resume").onclick = () => operate("/control/resume", { reason: "Resumed on the page", stop_id: network.stop_id });
 byId("show-offline").onchange = refresh;
 keepRefreshing();
+checkLog();
