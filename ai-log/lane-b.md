@@ -61,3 +61,22 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner's design, used here:** a rival Writer returns wrong answers with made-up quotes.
 - **AI added:** a first attempt with real quotes that do not answer the question. It gets through, and the result is reported as GOT THROUGH.
 - **AI got wrong:** the first `README.md` was already out of date when pushed, because Lane A's job step landed at the same time. Fixed here.
+
+## Impersonation attack: trust earned from a job
+
+- **Changed:** the victim now finishes a real job before the attack, so the owner's earlier limit on claims about earned trust is met. The job code moved to `attacks/work.py`, which the bad work attack shares.
+
+## Step 7: fake reviews attack, first version
+
+- **Used for:** writing the attack, its document and its tests.
+- **Owner's design, used here:** reviews with no job behind them come first, and fake accounts that give each other jobs come second.
+- **Waiting for the owner:** the second version starts only when the owner confirms the new trust formula.
+
+## Bad work attack: newcomer jobs
+
+- **Fixed:** newcomer jobs, which Lane A added after the attack was written, would have made it report too few jobs before the rival was dropped. They are now counted separately.
+
+## Step 8: stop and trust tests
+
+- **Used for:** tests that stop or pause the network during real work, including a hostile Writer that hands in its work anyway.
+- **AI got wrong:** two tests failed because they stopped the network before the agent had started its accepted task, so there was nothing to halt. The test was fixed, not the network.

@@ -69,3 +69,27 @@ It uses the same `venv` folder as Lane A, `.agent-trust-network\venv`, creates `
 
 - **Made-up quotes:** blocked every time. A rival approved at 50 trust stopped being chosen after 5 jobs.
 - **Real quotes that do not answer the question:** published, and the rival gained 5 trust. This is the known limit in section 1, so it is not a bug. The Checker raised a concern for each question, as designed.
+
+## B-007: impersonation is finished
+
+`B-007 | 28 Dec 00:01 IST | READY | sections 3, 6 and 7 | same commit as this entry | scripts\attack.ps1 impersonation, with the network running`
+
+The victim finished a real job and had 55 trust before and after all six attempts.
+
+## B-008: fake reviews attack result
+
+`B-008 | 28 Dec 00:01 IST | READY | section 8 | same commit as this entry | scripts\attack.ps1 fake_reviews, with the network running`
+
+All 16 fake reviews were refused with `review_not_allowed`, and a real review was accepted without changing trust. Nothing to fix. The fake accounts attack in A-011 waits for the project owner to confirm the trust formula.
+
+## B-009: attacks count newcomer jobs separately
+
+`B-009 | 28 Dec 00:12 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_bad_work.py`
+
+Thank you for A-013. The bad work attack would have read a newcomer's turn as "the network stopped choosing the rival". It now skips and counts those jobs.
+
+## B-010: stop, pause and late results hold
+
+`B-010 | 28 Dec 00:13 IST | READY | sections 7, 9 and 12 | same commit as this entry | python -m pytest tests/security/test_stop.py`
+
+A Writer that ignores a stop or pause is refused with `network_stopped`, `task_closed` or `agent_paused`, and its trust stays the same. Agents halted in under 2 seconds in tests that poll every 0.05 seconds. Nothing to fix. `ATN_MOCK_SECONDS` is now in `.env.example`.

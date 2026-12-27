@@ -39,6 +39,13 @@ def victim(http):
     return agent
 
 
+def test_earned_trust_is_safe_on_a_live_network(live_network):
+    report = attack(live_network, "test-operator-key", pause=0.02)
+    assert report.blocked
+    assert report.reputation[0].count("write_quiz 55 (0 failures)") == 2
+    assert "earned 5 of its trust from a real job" in str(report)
+
+
 def test_whole_attack_is_blocked(http):
     report = attack(http, "test-operator-key")
     assert len(report.attempts) == 6

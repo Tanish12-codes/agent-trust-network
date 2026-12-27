@@ -2,7 +2,6 @@
 
 import asyncio
 import threading
-import time
 
 import httpx
 import pytest
@@ -15,6 +14,7 @@ from agents.runner import AgentRunner
 from attacks.common import Identity, approve
 from network.app import create_app
 from network.config import Settings
+from waiting import wait_for
 
 OPERATOR_KEY = "test-operator-key"
 TEAM = [("researcher", "Researcher-1"), ("writer", "Writer-1"),
@@ -22,28 +22,33 @@ TEAM = [("researcher", "Researcher-1"), ("writer", "Writer-1"),
 
 
 @pytest.fixture
-def live_network(tmp_path):
-    """Yield an HTTP client for a running network with four honest agents."""
+def live_network(tmp_path, request):
+    """Yield an HTTP client for a running network with four honest agents.
+
+    A test can set how long each piece of work takes, to stop it in the middle.
+    """
+    think_seconds = getattr(request, "param", 0)
     # Port 0 lets Windows pick a free port, so tests never hit a real network.
     server = uvicorn.Server(uvicorn.Config(
         create_app(Settings(tmp_path, OPERATOR_KEY)), port=0, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    _wait_for(lambda: server.started)
+    wait_for(lambda: server.started)
     url = f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
 
     stop = threading.Event()
     team = [(role, Identity(name, f"owner of {name}")) for role, name in TEAM]
-    agents = threading.Thread(target=lambda: asyncio.run(_run_team(url, team, stop)))
+    agents = threading.Thread(target=lambda:
+        asyncio.run(_run_team(url, team, stop, think_seconds)))
     with httpx.Client(base_url=url, timeout=10, trust_env=False) as http:
         agents.start()
         try:
             for role, agent in team:
                 page = f"/agents/{agent.agent_id}"
-                _wait_for(lambda: http.get(page).status_code == 200)
+                wait_for(lambda: http.get(page).status_code == 200)
                 if role != "writer":
                     approve(http, agent.agent_id, ROLES[role][0][0], OPERATOR_KEY)
-            _wait_for(lambda: all(
+            wait_for(lambda: all(
                 all(agent["eligible"].values()) for agent in http.get("/agents").json()["agents"]))
             yield http
         finally:
@@ -53,7 +58,7 @@ def live_network(tmp_path):
             thread.join(timeout=10)
 
 
-async def _run_team(url, team, stop) -> None:
+async def _run_team(url, team, stop, think_seconds) -> None:
     async with httpx.AsyncClient(base_url=url, timeout=10, trust_env=False) as link:
         loops = []
         for role, agent in team:
@@ -62,20 +67,13 @@ async def _run_team(url, team, stop) -> None:
                 NetworkClient(agent.key, link),
                 {"public_key": agent.public_key, "name": agent.name, "owner": agent.owner,
                  "skills": skills, "permissions": permissions},
-                poll_seconds=0.05,
+                poll_seconds=0.05, think_seconds=think_seconds,
             ).run()))
         while not stop.is_set():
             await asyncio.sleep(0.05)
         for loop in loops:
             loop.cancel()
         await asyncio.gather(*loops, return_exceptions=True)
-
-
-def _wait_for(ready, seconds=10) -> None:
-    deadline = time.monotonic() + seconds
-    while not ready():
-        assert time.monotonic() < deadline, "The test network did not start in time"
-        time.sleep(0.02)
 
 
 @pytest.fixture

@@ -16,7 +16,7 @@ FACTS = find_facts(CHAPTER)
 
 def test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz():
     """Otherwise the network might refuse it for a different reason."""
-    result = verify_quiz(CHAPTER, made_up_quiz(FACTS))
+    result = verify_quiz(CHAPTER, made_up_quiz(CHAPTER, FACTS, 2))
     assert result["score"] == 0.0
     assert {r for check in result["checks"] for r in check["reasons"]} == {
         "quote_not_a_chapter_sentence"
@@ -24,7 +24,7 @@ def test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz():
 
 
 def test_misleading_answers_really_are_wrong():
-    for question in misleading_quiz(FACTS)["questions"]:
+    for question in misleading_quiz(CHAPTER, FACTS, 2)["questions"]:
         sentence = question["question"].removeprefix("Fill the gap: ")
         assert sentence.replace("____", question["answer"]) not in CHAPTER
         assert any(
@@ -43,6 +43,10 @@ def test_attack_on_a_live_network(live_network):
     assert f"({len(made_up)} failures)" in report.reputation[0].split("->")[1]
     trust = [int(n) for n in re.findall(r"\d+", report.reputation[1])]
     assert trust[0] == 50 and trust[-1] < 40
+
+    # The fifth job is a newcomer's turn, so it must not count as "not chosen".
+    assert "Every fifth small job" not in last.response
+    assert "1 more job(s) went to a newcomer" in str(report)
 
     # Known limit in contract section 1: this one is published. If a new rule
     # stops it, this line fails and the docs must be updated.
