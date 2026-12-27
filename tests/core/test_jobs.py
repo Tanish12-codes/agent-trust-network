@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from agents import mock
-from agents.client import NetworkClient
+from agents.client import NetworkClient, Refused
 from agents.runner import AgentRunner
 from network import jobs, trust
 from network.app import create_app
@@ -209,3 +209,31 @@ def test_the_real_agents_finish_a_job_on_their_own(settings, http, new_agent, ne
     job = asyncio.run(run_until_done())
     assert (job["state"], job["writer_attempts"]) == ("completed", 1)
     assert verify_quiz(CHAPTER, job["quiz"])["passed"] is True
+
+
+def test_the_researcher_chooses_again_if_the_writer_went_offline():
+    """The first invitation is refused, so the next poll must try the other Writer."""
+    invited = []
+
+    class Link:
+        agent_id = "ag_researcher"
+
+        async def send(self, action, body, recipient="network", job_id=None):
+            invited.append(recipient)
+            if recipient == "ag_gone":
+                raise Refused("agent_not_eligible", "That Writer is offline")
+
+    def offer(agent_id, trust):
+        candidate = {"agent_id": agent_id, "name": agent_id, "trust": {"write_quiz": trust},
+                     "failures": {"write_quiz": 0}, "active_jobs": 0}
+        return {"task_id": "task_1", "job_id": "job_1", "kind": "invite",
+                "state": "accepted", "input": {"candidates": [candidate]}}
+
+    async def poll_three_times():
+        runner = AgentRunner(Link(), {"name": "Researcher-1"})
+        for task in (offer("ag_gone", 50), offer("ag_here", 5), offer("ag_here", 5)):
+            await runner._handle(task)
+            await asyncio.sleep(0.05)
+
+    asyncio.run(poll_three_times())
+    assert invited == ["ag_gone", "ag_here"]  # And it does not invite twice.

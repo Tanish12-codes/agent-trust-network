@@ -123,3 +123,14 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 
 - **AI assistant used for:** building the bonus from Decision 6, which was the AI assistant's idea, after steps 1 to 5 worked.
 - **Limit:** it cannot expose the newest events being cut off, or someone with the database rebuilding the whole chain.
+
+## Real LLM runs (28 Dec, after the project owner added a Groq key)
+
+- **Owner asked:** are LLM outputs messy, and what happens when no newcomer is available?
+- **Outputs:** clean. In 5 jobs, every published quote was a real sentence of the chapter. One quiz still had a misleading question: "What do the villagers gather to plan each spring?", marked "the stone bridge".
+- **Newcomers:** with none available, the job goes to the best Writer. This was already built and tested.
+- **Found by the real run:** 2 of the first 6 calls fell back to mock mode, one on HTTP 400 and one on the rate limit. The fake provider in the tests had not shown this. Fixed by trying again and asking the model to think less, because thinking used most of the tokens. The next 9 calls all worked.
+- **Tried and rejected:** a Checker that answers the quiz without seeing the marked answers. On a quiz with 3 planted mistakes, neither it, more thinking, nor a larger model caught them reliably. The simpler Checker stayed.
+- **Known limit:** neither the code nor the LLM reliably catches a misleading question with a real quote.
+- **Stop with real calls:** in 8 tries, the answer came back before the agent's next poll, and the network refused it every time. Cancelling in the middle of a call is tested only with a fake provider.
+- **AI got wrong:** the first version of that measurement stopped the network before the agent had started working, so it proved nothing. It was corrected and run again.
