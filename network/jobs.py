@@ -5,23 +5,29 @@ new ID, so a late answer to an old one is refused. Every function here runs
 inside the caller's transaction.
 """
 
-import hashlib
 import json
 import secrets
 import time
 from pathlib import Path
 
-from network import registry
+from network import registry, trust
 from network.config import Settings
 from network.database import reading, transaction
 from network.errors import ApiError
 from network.events import add_event
+from shared.envelope import read_message
 from shared.ranking import explain, rank
-from shared.text import split_sentences, words
+from shared.text import split_sentences
 
 SAMPLE_CHAPTER = Path(__file__).resolve().parent.parent / "data" / "chapter.txt"
 ACTIVE_STATES = ("researching", "inviting", "writing", "checking")
-SKILL_FOR = {"research": "research", "write": "write_quiz", "check": "check_quiz"}
+
+# The kind of agent a job looks for in each state.
+STARTS_WITH = {"researching": "research", "inviting": "write", "checking": "check"}
+SKILL_FOR = {"research": "research", "invite": "research",
+             "write": "write_quiz", "check": "check_quiz"}
+MAX_WRITER_ATTEMPTS = 3
+MISSED_DEADLINE = -5
 
 
 # --- Creating and reading jobs ---
@@ -40,7 +46,7 @@ def create_job(db, settings, title: str, question_count: int, chapter: str | Non
         db, "job_created", f"New job: {title}", "The operator asked for a quiz",
         actor="operator", job_id=job_id, data={"question_count": question_count},
     )
-    _advance(db, settings, job_id)
+    advance(db, settings, job_id)
     return find_job(db, job_id)
 
 
@@ -61,8 +67,15 @@ def public_view(job: dict) -> dict:
              "researcher", "writer", "checker", "writer_attempts")
     return {
         **{name: job[name] for name in shown},
-        "verification": None, "concerns": [], "quiz": None,  # Build step 3.
+        "verification": json.loads(job["verification"] or "null"),
+        "concerns": json.loads(job["concerns"]),
+        "quiz": quiz_in(job) if job["state"] == "completed" else None,
     }
+
+
+def quiz_in(job: dict) -> dict:
+    """Read the quiz out of the Writer's signed message."""
+    return read_message(json.loads(job["quiz_message"]))["body"]["result"]
 
 
 # --- What agents see and do ---
@@ -77,23 +90,25 @@ def open_tasks(db, settings: Settings, agent_id: str) -> list[dict]:
 
 
 def accept(db, settings: Settings, message: dict) -> dict:
-    task = _own_task(db, message)
+    task = own_task(db, message)
     if task["state"] == "accepted":
         return {"task": _task_view(db, settings, task), "duplicate": True}
-    _require_open(task, "offered")
+    require_open(task, "offered")
 
     db.execute(
         "UPDATE tasks SET state = 'accepted', expires_at = ? WHERE task_id = ?",
         (int(time.time()) + settings.task_seconds, task["task_id"]),
     )
     if task["kind"] == "research":
-        _update_job(db, task["job_id"], researcher=task["agent_id"])
+        update_job(db, task["job_id"], researcher=task["agent_id"])
     elif task["kind"] == "write":
         job = find_job(db, task["job_id"])
-        _update_job(db, task["job_id"], state="writing", writer=task["agent_id"],
+        update_job(db, task["job_id"], state="writing", writer=task["agent_id"],
                     writer_attempts=job["writer_attempts"] + 1)
+    elif task["kind"] == "check":
+        update_job(db, task["job_id"], checker=task["agent_id"])
     add_event(
-        db, "task_accepted", f"{_name(db, task['agent_id'])} accepted a {task['kind']} task",
+        db, "task_accepted", f"{agent_name(db, task['agent_id'])} accepted a {task['kind']} task",
         "The offer was made to this agent and was still open", actor=task["agent_id"], job_id=task["job_id"],
         data={"task_id": task["task_id"]},
     )
@@ -101,61 +116,27 @@ def accept(db, settings: Settings, message: dict) -> dict:
 
 
 def decline(db, settings: Settings, message: dict) -> dict:
-    task = _own_task(db, message, "reason")
-    reason = _read_text(message["body"], "reason")
-    _require_open(task, "offered")
-    _close_task(db, task, "declined")
+    task = own_task(db, message, "reason")
+    reason = read_text(message["body"], "reason")
+    require_open(task, "offered")
+    close_task(db, task, "declined")
     add_event(
-        db, "task_declined", f"{_name(db, task['agent_id'])} declined a {task['kind']} task",
+        db, "task_declined", f"{agent_name(db, task['agent_id'])} declined a {task['kind']} task",
         "The agent gave its own reason", actor=task["agent_id"], job_id=task["job_id"],
         data={"task_id": task["task_id"], "agent_reason": reason},
     )
-    _advance(db, settings, task["job_id"])
+    advance(db, settings, task["job_id"])
     return {}
-
-
-def submit(db, settings: Settings, message: dict, envelope: dict) -> dict:
-    """Take a finished result. The result, the job and the log change together."""
-    task = _own_task(db, message, "result", "mode", "why")
-    body = message["body"]
-    why = _read_text(body, "why")
-    if body["mode"] not in ("mock", "llm"):
-        raise ApiError("malformed", "mode must be mock or llm")
-
-    fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
-    if task["result_hash"] == fingerprint:
-        outcome = "accepted" if task["state"] == "done" else "rejected"
-        return {"outcome": outcome, "duplicate": True}
-    _require_open(task, "accepted")
-
-    if task["kind"] != "research":
-        raise ApiError("not_built", "Writing and checking arrive in build step 3")
-    problem = _find_fact_problem(find_job(db, task["job_id"])["chapter"], body["result"])
-    _close_task(db, task, "failed" if problem else "done", fingerprint)
-    if problem:
-        _update_job(db, task["job_id"], researcher=None)
-    else:
-        _update_job(db, task["job_id"], state="inviting",
-                    facts_message=json.dumps(envelope))
-    add_event(
-        db, "result_rejected" if problem else "result_accepted",
-        f"{_name(db, task['agent_id'])} submitted facts",
-        problem or "Every quote is a whole sentence of the chapter",
-        actor=task["agent_id"], job_id=task["job_id"],
-        data={"task_id": task["task_id"], "mode": body["mode"], "agent_reason": why},
-    )
-    _advance(db, settings, task["job_id"])
-    return {"outcome": "rejected" if problem else "accepted"}
 
 
 def invite(db, settings: Settings, message: dict, envelope: dict) -> dict:
     """The Researcher's own choice of Writer. The network checks that the Writer
     is eligible and logs whether the choice followed the ranking."""
-    task = _own_task(db, message, "reason")
-    reason = _read_text(message["body"], "reason")
+    task = own_task(db, message, "reason")
+    reason = read_text(message["body"], "reason")
     if task["kind"] != "invite":
         raise ApiError("malformed", "This is not an invite task")
-    _require_open(task, "accepted")
+    require_open(task, "accepted")
 
     job_id, writer = task["job_id"], message["recipient"]
     ranked = rank(_candidates(db, settings, job_id, "write"), "write_quiz", job_id)
@@ -164,10 +145,10 @@ def invite(db, settings: Settings, message: dict, envelope: dict) -> dict:
 
     best = ranked[0]
     followed_rule = writer == best["agent_id"]
-    _close_task(db, task, "done")
+    close_task(db, task, "done")
     add_event(
         db, "agent_chosen",
-        f"{_name(db, task['agent_id'])} invited {_name(db, writer)}",
+        f"{agent_name(db, task['agent_id'])} invited {agent_name(db, writer)}",
         explain(ranked, "write_quiz", job_id) if followed_rule
         else f"The Researcher ignored the ranking, which prefers {best['name']}",
         actor=task["agent_id"], subject=writer, job_id=job_id,
@@ -191,27 +172,31 @@ def tick(settings: Settings) -> None:
     for row in rows:
         with transaction(settings.database) as db:
             _expire_task(db, row["job_id"])
-            _advance(db, settings, row["job_id"])
+            advance(db, settings, row["job_id"])
 
 
-def _advance(db, settings: Settings, job_id: str) -> None:
+def advance(db, settings: Settings, job_id: str) -> None:
     """If the job has no open task, start the next one."""
     job = find_job(db, job_id)
-    if job["state"] not in ("researching", "inviting") or _open_task(db, job_id):
+    if job["state"] not in STARTS_WITH or _open_task(db, job_id):
+        return
+    if job["state"] == "inviting" and job["writer_attempts"] >= MAX_WRITER_ATTEMPTS:
+        _fail_job(db, job, "writer_attempts_used",
+                  f"{MAX_WRITER_ATTEMPTS} Writers tried and none succeeded")
         return
 
     if job["state"] == "inviting" and not _can_still_invite(db, settings, job):
-        _update_job(db, job_id, state="researching", researcher=None, facts_message=None)
+        update_job(db, job_id, state="researching", researcher=None, facts_message=None)
         job = find_job(db, job_id)
 
-    kind = "research" if job["state"] == "researching" else "write"
+    kind = STARTS_WITH[job["state"]]
     skill = SKILL_FOR[kind]
     ranked = rank(_candidates(db, settings, job_id, kind), skill, job_id)
     if not ranked:
         _wait_or_fail(db, settings, job, skill)
         return
 
-    _update_job(db, job_id, waiting_since=None)
+    update_job(db, job_id, waiting_since=None)
     if kind == "write":
         # Eligible Writers exist, so ask the Researcher to choose one.
         _add_task(db, job_id, "invite", job["researcher"], "accepted",
@@ -219,7 +204,7 @@ def _advance(db, settings: Settings, job_id: str) -> None:
         return
     best = ranked[0]
     add_event(
-        db, "agent_chosen", f"The network chose {best['name']} to research",
+        db, "agent_chosen", f"The network chose {best['name']} to {kind}",
         explain(ranked, skill, job_id), actor="network", subject=best["agent_id"],
         job_id=job_id,
         data={"skill": skill, "followed_rule": True,
@@ -236,11 +221,24 @@ def _candidates(db, settings: Settings, job_id: str, kind: str) -> list[dict]:
             "SELECT agent_id FROM tasks WHERE job_id = ?"
             " AND state IN ('failed', 'expired', 'declined', 'cancelled')", (job_id,))
     }
-    if kind == "write":
-        used.add(find_job(db, job_id)["researcher"])
+    job = find_job(db, job_id)
+    blocked_owners = set()
+    if kind in ("write", "check"):
+        used.add(job["researcher"])
+    if kind == "check":
+        used.update(
+            row["agent_id"] for row in db.execute(
+                "SELECT agent_id FROM tasks WHERE job_id = ? AND kind != 'check'",
+                (job_id,))
+        )
+        blocked_owners = {
+            registry.find_agent(db, agent_id)["owner"]
+            for agent_id in (job["researcher"], job["writer"])
+        }
     views = [
         registry.public_view(agent, settings.online_seconds)
-        for agent in registry.list_agents(db, skill) if agent["agent_id"] not in used
+        for agent in registry.list_agents(db, skill)
+        if agent["agent_id"] not in used and agent["owner"] not in blocked_owners
     ]
     return [view for view in views if view["eligible"][skill]]
 
@@ -255,31 +253,40 @@ def _can_still_invite(db, settings: Settings, job: dict) -> bool:
 def _wait_or_fail(db, settings: Settings, job: dict, skill: str) -> None:
     now = int(time.time())
     if job["waiting_since"] is None:
-        _update_job(db, job["job_id"], waiting_since=now)
+        update_job(db, job["job_id"], waiting_since=now)
     elif now - job["waiting_since"] >= settings.no_agent_seconds:
-        _update_job(db, job["job_id"], state="failed", reason="no_eligible_agent")
-        add_event(
-            db, "job_failed", f"The job failed: {job['title']}",
+        _fail_job(
+            db, job, "no_eligible_agent",
             f"No eligible agent for {skill} appeared in {settings.no_agent_seconds} seconds",
-            actor="network", job_id=job["job_id"], data={"reason": "no_eligible_agent"},
         )
+
+
+def _fail_job(db, job: dict, reason: str, why: str) -> None:
+    update_job(db, job["job_id"], state="failed", reason=reason)
+    add_event(db, "job_failed", f"The job failed: {job['title']}", why,
+              actor="network", job_id=job["job_id"], data={"reason": reason})
 
 
 def _expire_task(db, job_id: str) -> None:
     task = _open_task(db, job_id)
     if task is None or task["expires_at"] > time.time():
         return
-    _close_task(db, task, "expired")
+    close_task(db, task, "expired")
     if task["kind"] == "write" and task["state"] == "accepted":
-        _update_job(db, job_id, state="inviting", writer=None)
+        update_job(db, job_id, state="inviting", writer=None)
+    elif task["kind"] == "check":
+        update_job(db, job_id, checker=None)
     answered = task["state"] == "accepted"
     add_event(
-        db, "task_expired", f"{_name(db, task['agent_id'])} lost its {task['kind']} task",
+        db, "task_expired", f"{agent_name(db, task['agent_id'])} lost its {task['kind']} task",
         "It accepted the task but did not deliver in time" if answered
         else "It did not answer the offer in time",
         actor="network", subject=task["agent_id"], job_id=job_id,
         data={"task_id": task["task_id"], "was_accepted": answered},
     )
+    if answered:
+        trust.change(db, job_id, task["agent_id"], SKILL_FOR[task["kind"]],
+                     MISSED_DEADLINE, "It accepted a task but did not deliver in time")
 
 
 # --- Tasks ---
@@ -288,7 +295,7 @@ def _offer(db, settings, job_id, kind, agent_id, invitation=None) -> None:
     task_id = _add_task(db, job_id, kind, agent_id, "offered",
                         settings.offer_seconds, invitation)
     add_event(
-        db, "task_offered", f"{_name(db, agent_id)} was offered a {kind} task",
+        db, "task_offered", f"{agent_name(db, agent_id)} was offered a {kind} task",
         "The Researcher invited it" if kind == "write" else "The network chose it",
         actor="network", subject=agent_id, job_id=job_id, data={"task_id": task_id},
     )
@@ -321,7 +328,7 @@ def _open_task(db, job_id: str) -> dict | None:
     return dict(row) if row else None
 
 
-def _own_task(db, message: dict, *other_fields: str) -> dict:
+def own_task(db, message: dict, *other_fields: str) -> dict:
     """Return the task named in the message, if it belongs to the sender."""
     body = message["body"]
     if set(body) != {"task_id", *other_fields} or not isinstance(body["task_id"], str):
@@ -336,12 +343,12 @@ def _own_task(db, message: dict, *other_fields: str) -> dict:
     return task
 
 
-def _require_open(task: dict, state: str) -> None:
+def require_open(task: dict, state: str) -> None:
     if task["state"] != state or task["expires_at"] <= time.time():
         raise ApiError("task_closed", f"The task is not open as {state} any more")
 
 
-def _close_task(db, task: dict, state: str, result_hash: str | None = None) -> None:
+def close_task(db, task: dict, state: str, result_hash: str | None = None) -> None:
     db.execute(
         "UPDATE tasks SET state = ?, result_hash = ? WHERE task_id = ?",
         (state, result_hash, task["task_id"]),
@@ -362,42 +369,28 @@ def _task_view(db, settings: Settings, task: dict) -> dict:
         details["question_count"] = job["question_count"]
         if task["kind"] == "write":
             details["facts_message"] = json.loads(job["facts_message"])
+        elif task["kind"] == "check":
+            details["quiz_message"] = json.loads(job["quiz_message"])
     shown = ("task_id", "job_id", "attempt", "kind", "state", "expires_at")
     return {**{name: task[name] for name in shown}, "input": details}
 
 
 # --- Small helpers ---
 
-def _find_fact_problem(chapter: str, result) -> str | None:
-    """Return why the facts fail the code checks, or None if they pass."""
-    facts = result.get("facts") if isinstance(result, dict) else None
-    if not isinstance(facts, list) or not facts:
-        return "There are no facts"
-    sentences = {words(sentence) for sentence in split_sentences(chapter)}
-    for fact in facts:
-        if not isinstance(fact, dict) or set(fact) != {"fact", "source_quote"} or not all(
-            isinstance(value, str) and words(value) for value in fact.values()
-        ):
-            return "A fact is not in the agreed form"
-        if words(fact["source_quote"]) not in sentences:
-            return "A quote is not a whole sentence of the chapter"
-    return None
-
-
-def _read_text(body: dict, name: str) -> str:
+def read_text(body: dict, name: str) -> str:
     value = body[name]
     if not isinstance(value, str) or not value.strip() or len(value) > 500:
         raise ApiError("malformed", f"{name} must be text of 1 to 500 characters")
     return value
 
 
-def _update_job(db, job_id: str, **values) -> None:
+def update_job(db, job_id: str, **values) -> None:
     # The column names come from this file, never from a message.
     columns = ", ".join(f"{name} = ?" for name in values)
     db.execute(f"UPDATE jobs SET {columns} WHERE job_id = ?", (*values.values(), job_id))
 
 
-def _name(db, agent_id: str) -> str:
+def agent_name(db, agent_id: str) -> str:
     return registry.find_agent(db, agent_id)["name"]
 
 

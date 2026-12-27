@@ -212,7 +212,7 @@ The web page asks the user for the operator key and keeps it in memory only. Pau
 2. **inviting:** the Researcher gets the eligible Writers, picks one by the rule below and signs an invitation. If the Writer declines or does not answer, the Researcher invites another.
 3. **writing:** the Writer submits a quiz. A quiz with the wrong number of questions fails immediately. The quiz stays private.
 4. **checking:** the network assigns a Checker that has not been a Researcher or Writer in this job and has a different owner from both. The same Checker may check a later attempt. The network also runs `verify_quiz` itself, and that result decides. If the code passes a quiz but the Checker does not, the quiz is still published, with the Checker's concerns shown for a human.
-5. If the quiz passes, one transaction publishes it, applies trust gains and sets `completed`. If it fails, the job returns to `inviting` without that Writer. After three failed Writer attempts the job is `failed`.
+5. If the quiz passes, one transaction publishes it, applies trust gains and sets `completed`. If it fails, the job returns to `inviting` without that Writer. After three failed Writer attempts the job is `failed` with reason `writer_attempts_used`.
 
 **Selection rule**, for the network and the Researcher: keep eligible agents, then choose the highest trust in the needed skill, then the fewest failures in it, then the fewest active jobs, then the lowest SHA-256 hex of `job_id + ":" + agent_id`. Real job IDs are random, so nobody can prepare an agent ID that wins ties. The network refuses an ineligible choice. An eligible choice that breaks the ranking is allowed but logged with `followed_rule: false`.
 

@@ -4,8 +4,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
+from network import jobs
 from network.app import create_app
 from network.config import Settings
+from network.database import transaction
 from shared.envelope import make_envelope, read_message, sign_message
 from shared.identity import agent_id_for, public_key_text
 
@@ -99,3 +101,14 @@ def new_job(http):
         body = {"title": "Harvest quiz", "question_count": 2, **changes}
         return http.post("/jobs", headers=OPERATOR, json=body)
     return create
+
+
+@pytest.fixture
+def expire_open_task(settings):
+    def expire():
+        """Move the open task's deadline into the past, then run the job timer."""
+        with transaction(settings.database) as db:
+            db.execute("UPDATE tasks SET expires_at = 1"
+                       " WHERE state IN ('offered', 'accepted')")
+        jobs.tick(settings)
+    return expire

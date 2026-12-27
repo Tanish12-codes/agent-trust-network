@@ -4,19 +4,19 @@ import asyncio
 
 import httpx
 
+from agents import mock
 from agents.client import NetworkClient, Refused
-from agents.mock import find_facts
 from shared.envelope import read_message, signature_ok
 from shared.ranking import explain, rank
 
-POLL_SECONDS = 1
 RETRY_SECONDS = 3
 
 
 class AgentRunner:
-    def __init__(self, client: NetworkClient, profile: dict):
+    def __init__(self, client: NetworkClient, profile: dict, poll_seconds=1):
         self._client = client
         self._profile = profile
+        self._poll_seconds = poll_seconds
         self._running: dict[str, asyncio.Task] = {}  # Work in progress, by task ID.
         self._seen: set[str] = set()  # Offers already answered.
 
@@ -32,7 +32,7 @@ class AgentRunner:
                 self._cancel_missing(reply["tasks"])
                 for task in reply["tasks"]:
                     await self._handle(task)
-                await asyncio.sleep(POLL_SECONDS)
+                await asyncio.sleep(self._poll_seconds)
             except httpx.TransportError:
                 self._say("no answer from the network, trying again")
                 self._cancel_missing([])
@@ -61,26 +61,31 @@ class AgentRunner:
 
     async def _invitation_ok(self, task: dict) -> bool:
         """Check the Researcher's signature here, without trusting the server."""
-        envelope = task["input"]["invitation"]
+        try:
+            message = await self._read_signed(task, "invitation")
+        except Refused:
+            return False
+        return (message["action"] == "invite"
+                and message["recipient"] == self._client.agent_id)
+
+    async def _read_signed(self, task: dict, name: str) -> dict:
+        """Read another agent's message from the task, and prove who signed it."""
+        envelope = task["input"][name]
         try:
             message = read_message(envelope)
         except (ValueError, KeyError, TypeError):
-            return False
+            raise Refused("bad_message", f"The {name} is not readable") from None
         sender = await self._client.get_agent(message["sender"])
-        return (
-            signature_ok(envelope, sender["public_key"])
-            and message["action"] == "invite"
-            and message["recipient"] == self._client.agent_id
-            and message["job_id"] == task["job_id"]
-        )
+        if (not signature_ok(envelope, sender["public_key"])
+                or message["job_id"] != task["job_id"]):
+            raise Refused("bad_message", f"The {name} was not signed for this job")
+        return message
 
     async def _work(self, task: dict) -> None:
+        steps = {"research": self._research, "invite": self._invite,
+                 "write": self._write, "check": self._check}
         try:
-            if task["kind"] == "research":
-                await self._research(task)
-            elif task["kind"] == "invite":
-                await self._invite(task)
-            # Writing and checking arrive in build step 3.
+            await steps[task["kind"]](task)
         except Refused as refusal:
             self._say(f"was refused: {refusal}")
             if task["kind"] == "invite":
@@ -88,14 +93,33 @@ class AgentRunner:
                 self._running.pop(task["task_id"], None)
         except httpx.TransportError:
             self._say("lost the network and dropped its work")
+        except Exception as error:  # Say so, instead of failing in silence.
+            self._say(f"could not finish: {type(error).__name__}: {error}")
 
     async def _research(self, task: dict) -> None:
-        facts = find_facts(task["input"]["chapter"])
+        facts = mock.find_facts(task["input"]["chapter"])
+        await self._submit(task, {"facts": facts},
+                           f"Took {len(facts)} facts, each with its sentence")
+
+    async def _write(self, task: dict) -> None:
+        message = await self._read_signed(task, "facts_message")
+        details = task["input"]
+        quiz = mock.write_quiz(details["chapter"], message["body"]["result"]["facts"],
+                               details["question_count"])
+        await self._submit(task, quiz, "Made one question from each of the first facts")
+
+    async def _check(self, task: dict) -> None:
+        message = await self._read_signed(task, "quiz_message")
+        opinion = mock.check_quiz(task["input"]["chapter"], message["body"]["result"])
+        await self._submit(
+            task, opinion, "Every question looks supported" if opinion["passed"]
+            else f"Found {len(opinion['concerns'])} question(s) to worry about")
+
+    async def _submit(self, task: dict, result: dict, why: str) -> None:
         reply = await self._client.send("submit", {
-            "task_id": task["task_id"], "result": {"facts": facts}, "mode": "mock",
-            "why": f"Took {len(facts)} facts from the chapter, each with its sentence",
+            "task_id": task["task_id"], "result": result, "mode": "mock", "why": why,
         }, job_id=task["job_id"])
-        self._say(f"sent {len(facts)} facts: {reply['outcome']}")
+        self._say(f"finished a {task['kind']} task: {reply['outcome']}. {why}")
 
     async def _invite(self, task: dict) -> None:
         """Choose a Writer with the ranking rule, then sign an invitation."""

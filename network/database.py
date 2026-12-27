@@ -4,6 +4,9 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+# Raise this number whenever the tables below change.
+SCHEMA_VERSION = 3
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
     agent_id      TEXT PRIMARY KEY,
@@ -38,7 +41,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     writer          TEXT,
     checker         TEXT,
     writer_attempts INTEGER NOT NULL DEFAULT 0,
-    facts_message   TEXT
+    facts_message   TEXT,
+    quiz_message    TEXT,
+    verification    TEXT,
+    concerns        TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS tasks (
     task_id     TEXT PRIMARY KEY,
@@ -54,6 +60,15 @@ CREATE TABLE IF NOT EXISTS tasks (
 -- The database itself refuses a second open task for the same job.
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_task
     ON tasks (job_id) WHERE state IN ('offered', 'accepted');
+-- The primary key means a job can change an agent's trust only once.
+CREATE TABLE IF NOT EXISTS trust_changes (
+    job_id   TEXT NOT NULL REFERENCES jobs (job_id),
+    agent_id TEXT NOT NULL REFERENCES agents (agent_id),
+    skill    TEXT NOT NULL,
+    change   INTEGER NOT NULL,
+    partner  TEXT,
+    PRIMARY KEY (job_id, agent_id)
+);
 CREATE TABLE IF NOT EXISTS used_nonces (
     sender  TEXT NOT NULL,
     nonce   TEXT NOT NULL,
@@ -78,8 +93,15 @@ def create_tables(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     db = _connect(path)
     try:
+        found = db.execute("PRAGMA user_version").fetchone()[0]
+        is_new = db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0] == 0
+        if not is_new and found != SCHEMA_VERSION:
+            raise SystemExit(
+                f"{path} was made by another version of this code. Rename it, then"
+                " start again. Agents keep their keys, but trust and jobs start fresh."
+            )
         db.execute("PRAGMA journal_mode = WAL")  # Readers do not block the writer.
-        db.executescript(SCHEMA)
+        db.executescript(f"{SCHEMA} PRAGMA user_version = {SCHEMA_VERSION};")
     finally:
         db.close()
 

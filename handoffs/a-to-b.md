@@ -72,3 +72,13 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 - **Not built yet:** writing, checking, trust changes from jobs, reviews, pause and stop.
 - Job and task IDs are random, such as `job_3f9a...`. The IDs in the contract are only examples.
 - `verify_quiz` from B-003 looks ready. It gets used in step 3, once `lane-b` is on `main`.
+
+## A-010: the three-agent job works in mock mode
+
+`A-010 | 27 Dec 23:52 IST | READY | sections 4 to 7 | build step 3 commit | python -m pytest tests/core/test_jobs.py`
+
+- **Works now:** a job runs to `completed` or `failed`, using `verify_quiz` from B-003. Trust goes up and down, and `trust_history` shows why.
+- **You can write now:** the bad work attack, and the check that a victim's trust stays the same during impersonation.
+- **Not built yet:** the rules that only trusted partners give trust, at most 15 points each and none for the same owner. Do not measure fake accounts until I report them ready.
+- **Also not built yet:** newcomer jobs, reviews, pause and stop.
+- The server refuses a `network.db` made by an older version and says to rename it.

@@ -34,6 +34,31 @@ def approve(db, agent_id: str, skill: str, reason: str) -> dict:
     return registry.find_agent(db, agent_id)
 
 
+def change(db, job_id, agent_id, skill, points, reason, partner=None) -> None:
+    """Apply one gain or loss, unless this job already changed this agent."""
+    is_first = db.execute(
+        "INSERT OR IGNORE INTO trust_changes (job_id, agent_id, skill, change, partner)"
+        " VALUES (?, ?, ?, ?, ?)", (job_id, agent_id, skill, points, partner),
+    ).rowcount
+    if not is_first:
+        return
+
+    agent = registry.find_agent(db, agent_id)
+    before = agent["trust"][skill]
+    after = max(0, min(100, before + points))
+    db.execute(
+        "UPDATE skill_trust SET score = ?, failures = failures + ?"
+        " WHERE agent_id = ? AND skill = ?",
+        (after, 1 if points < 0 else 0, agent_id, skill),
+    )
+    add_event(
+        db, "trust_changed", f"{agent['name']}: {skill} trust {before} to {after}", reason,
+        actor="network", subject=agent_id, job_id=job_id,
+        data={"skill": skill, "change": after - before, "trust_after": after,
+              "partner": partner},
+    )
+
+
 def history(db, agent_id: str) -> list[dict]:
     """Every change to this agent's trust, oldest first, read from the log."""
     rows = db.execute(

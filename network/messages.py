@@ -6,7 +6,7 @@ The order of the checks is fixed by CONTRACT.md, section 3.
 import sqlite3
 import time
 
-from network import jobs, registry
+from network import jobs, registry, results
 from network.config import Settings
 from network.database import reading, transaction
 from network.errors import ApiError
@@ -101,7 +101,7 @@ def _act(db, settings: Settings, message: dict, envelope: dict) -> dict:
     if action == "invite":
         return jobs.invite(db, settings, message, envelope)
     if action == "submit":
-        return jobs.submit(db, settings, message, envelope)
+        return results.submit(db, settings, message, envelope)
     raise ApiError("malformed", "Unknown action")
 
 
