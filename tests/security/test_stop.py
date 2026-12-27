@@ -94,16 +94,13 @@ def test_a_paused_writer_is_replaced_and_its_late_result_is_refused(live_network
 
 
 @pytest.mark.parametrize("live_network", [2], indirect=True)
-@pytest.mark.parametrize("state", ["researching", "writing"])
-def test_honest_agents_halt_in_the_middle_of_work(live_network, state):
+@pytest.mark.parametrize("kind", ["research", "write"])
+def test_honest_agents_halt_in_the_middle_of_work(live_network, work_started, kind):
     """Each piece of work takes 2 seconds, so a stop always lands inside it."""
     http = live_network
     job_id = new_job(http)
-    wait_for(lambda: job(http, job_id)["state"] == state, seconds=20)
-    wait_for(lambda: any(
-        e["type"] == "task_accepted" and e["job_id"] == job_id
-        and (state == "researching" or "write task" in e["what"]) for e in events(http)))
-    time.sleep(0.5)  # An agent starts work at the poll after it accepted a task.
+    # Accepting a task is not enough: an agent begins it at its next poll.
+    wait_for(lambda: kind in work_started, seconds=20)
     stopped = operate(http, "/control/stop")
     wait_for(lambda: any(e["type"] == "work_halted" for e in events(http)))
     time.sleep(0.5)  # Time for any forbidden change to show up.

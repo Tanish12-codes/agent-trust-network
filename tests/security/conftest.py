@@ -22,7 +22,13 @@ TEAM = [("researcher", "Researcher-1"), ("writer", "Writer-1"),
 
 
 @pytest.fixture
-def live_network(tmp_path, request):
+def work_started():
+    """The kinds of task the agents have really begun, in order."""
+    return []
+
+
+@pytest.fixture
+def live_network(tmp_path, request, work_started):
     """Yield an HTTP client for a running network with four honest agents.
 
     A test can set how long each piece of work takes, to stop it in the middle.
@@ -39,7 +45,7 @@ def live_network(tmp_path, request):
     stop = threading.Event()
     team = [(role, Identity(name, f"owner of {name}")) for role, name in TEAM]
     agents = threading.Thread(target=lambda:
-        asyncio.run(_run_team(url, team, stop, think_seconds)))
+        asyncio.run(_run_team(url, team, stop, think_seconds, work_started)))
     with httpx.Client(base_url=url, timeout=10, trust_env=False) as http:
         agents.start()
         try:
@@ -58,16 +64,29 @@ def live_network(tmp_path, request):
             thread.join(timeout=10)
 
 
-async def _run_team(url, team, stop, think_seconds) -> None:
+class WatchedRunner(AgentRunner):
+    """An honest agent that also tells the test when it begins a task."""
+
+    def __init__(self, *args, work_started, **options):
+        super().__init__(*args, **options)
+        self._work_started = work_started
+
+    async def _work(self, task) -> None:
+        self._work_started.append(task["kind"])
+        await super()._work(task)
+
+
+async def _run_team(url, team, stop, think_seconds, work_started) -> None:
     async with httpx.AsyncClient(base_url=url, timeout=10, trust_env=False) as link:
         loops = []
         for role, agent in team:
             skills, permissions = ROLES[role]
-            loops.append(asyncio.create_task(AgentRunner(
+            loops.append(asyncio.create_task(WatchedRunner(
                 NetworkClient(agent.key, link),
                 {"public_key": agent.public_key, "name": agent.name, "owner": agent.owner,
                  "skills": skills, "permissions": permissions},
                 poll_seconds=0.05, think_seconds=think_seconds,
+                work_started=work_started,
             ).run()))
         while not stop.is_set():
             await asyncio.sleep(0.05)

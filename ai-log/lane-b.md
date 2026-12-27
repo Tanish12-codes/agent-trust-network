@@ -93,3 +93,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 
 - **Used for:** a first draft of `docs/proposal.md`. Its results come from real runs of the attacks. The attack that got through and the one not measured yet are both listed.
 - **Still open:** the owner has not edited it yet.
+
+## Stop tests: one was unreliable
+
+- **AI got wrong:** a halt test waited a fixed half second for an agent to start its work. On a busy computer that was too short, and the test failed. It now waits until the agent has really started. The network was not at fault.
