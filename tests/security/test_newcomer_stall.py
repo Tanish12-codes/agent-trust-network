@@ -1,23 +1,19 @@
-"""Can fake newcomers delay a job by ignoring their offers? See handoff B-013."""
+"""Silent newcomers can delay a job once, not again and again. See handoff B-013."""
 
 import time
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agents.mock import find_facts
 from attacks.common import Identity, approve, call, must_accept
 from network.app import create_app
 from network.config import Settings
+from shared.ranking import rank
 
 KEY = "test-operator-key"
 HEADERS = {"X-Operator-Key": KEY}
 
 
-@pytest.mark.xfail(
-    strict=False, raises=AssertionError,
-    reason="B-013: an ignored offer keeps the newcomer turn",
-)
 def test_only_one_newcomer_can_delay_a_job(tmp_path):
     with TestClient(create_app(Settings(tmp_path, KEY, offer_seconds=1))) as http:
         researcher = Identity("Researcher", "owner-r", ("research",))
@@ -65,7 +61,7 @@ def _tasks(http, agent) -> list[dict]:
 def _do(http, researcher, task, job_id) -> None:
     body = {"task_id": task["task_id"]}
     if task["kind"] == "invite":
-        best = task["input"]["candidates"][0]["agent_id"]
+        best = rank(task["input"]["candidates"], "write_quiz", job_id)[0]["agent_id"]
         must_accept(http, researcher.message(
             "invite", {**body, "reason": "Top of the ranking"}, job_id, recipient=best), "inviting")
         return

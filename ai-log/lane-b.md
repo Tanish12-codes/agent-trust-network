@@ -106,3 +106,5 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **AI suggested and added:** the page warns when a Researcher ignores the ranking.
 - **AI got wrong:** the README and proposal implied that the Checker reliably warns about misleading questions. That was only seen in mock mode. Lane A found that a real LLM Checker missed almost all of them, so the text now says so.
 - **Owner's decision:** a newcomer that ignores or declines its offer ends the newcomer turn, so silent accounts cannot keep delaying a job.
+- **AI got wrong:** its first measurement of the delay invited the first Writer in the list instead of the best-ranked one, so the figure in B-013 was not fair. It was noticed because a result after the fix made no sense. The delay was measured again on the old and new code.
+- **Result of the owner's rule:** with 20 silent fakes, ignored offers fell from 20 to 1 per job.

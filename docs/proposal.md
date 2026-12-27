@@ -31,7 +31,7 @@ Judges can run each attack with one command. These are results from real runs.
 | Fake reviews | A review needs a finished job that both agents worked on, and reviews never change trust | **Blocked.** 0 of 16 were accepted. |
 | 1, 5 or 20 fake accounts that nobody approved | Only trusted partners give trust | **Blocked.** They gave 0 trust. |
 | One fake Researcher that the operator was fooled into approving | Each partner gives at most 15 points, and 40 is needed | **Blocked, but slowed rather than prevented.** It gave 15 trust. Three such approvals would be enough. |
-| Silent fake Writers that delay a newcomer job | None yet | **Got through.** Each can add up to 10 seconds. |
+| 20 silent fake Writers that ignore a newcomer job | One ignored offer ends the newcomer turn | **Got through at first, then fixed.** Ignored offers fell from 20 to 1 per job. |
 | Bad work with made-up quotes | Code compares each quote with the chapter | **Blocked.** The rival fell from 55 to 15 trust and was no longer chosen. |
 | Bad work with real quotes that do not answer the question | Only a Checker's opinion, which cannot be relied on | **Got through.** The quiz was published. The mock Checker warned a human, but a real LLM Checker missed almost all misleading questions. |
 
@@ -45,7 +45,7 @@ Judges can run each attack with one command. These are results from real runs.
 ## What comes next
 
 - Let several independent Checkers agree before a quiz is published, to narrow the gap that got through.
-- Offer a newcomer job to one newcomer only, so silent accounts cannot delay it.
+- Make ignoring offers cost something, so a silent account cannot delay every newcomer job.
 - Pause a Researcher that keeps ignoring the ranking. Today the page only warns about it.
 - Let owners prove who they are, so that extra accounts cost something to create.
 

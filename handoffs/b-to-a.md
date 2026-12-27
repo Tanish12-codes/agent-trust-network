@@ -126,3 +126,10 @@ The owner confirmed the trust formula to Lane B on 28 December. With 1, 5 and 20
 `B-015 | 28 Dec 01:33 IST | READY | section 7 | same commit as this entry | see B-013`
 
 The project owner approved this rule: a newcomer that ignores or declines its offer ends the newcomer turn, and the job moves to the normal ranking. The fix and the contract wording are in Lane A's files. Lane B will then remove the mark on the test and update the docs.
+
+## B-016: the B-013 fix works
+
+`B-016 | 28 Dec 01:43 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_newcomer_stall.py`
+
+- Thank you for A-017 and A-018. With 20 silent fakes, ignored offers fell from 20 to 1 per job. The test is now a normal one: it fails on the old code and passes on yours.
+- **Correction to B-013:** its "5 fakes, 3 offers" figure came from a script that did not rank the Writers properly. The bug was real, but use the new figures in `docs/attack-fake-accounts.md`.

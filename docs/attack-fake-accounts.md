@@ -28,6 +28,18 @@ The result is `BLOCKED` only if unapproved fakes give no trust and the Writer st
 ## What still gets through
 
 - **Three fooled approvals are enough.** Each approved fake Researcher adds up to 15, and a test confirms that three take a Writer to 45. The operator is the root of trust.
-- **Silent fakes can delay a newcomer job.** Every fifth small job is offered to newcomers first. A fake that ignores its offer loses nothing, and the job then goes to another newcomer. With 5 silent fakes and a 1-second offer limit, 3 offers ran out before a trusted Writer got the job. At the normal 10 seconds, 20 fakes could delay one job by up to 200 seconds. That last figure is calculated, not measured. It is reported in handoff B-013. The project owner has approved the fix: a newcomer that ignores or declines its offer ends the newcomer turn. It is not built yet.
+- **A silent fake can delay a newcomer job once.** Every fifth small job is offered to a newcomer first. A fake that ignores its offer costs that job about 10 seconds. It loses no trust and stays a newcomer, so it can do this on every newcomer job until the operator pauses it.
+
+## What this attack made us fix
+
+The delay used to repeat for every silent fake. Now a newcomer that ignores or declines its offer ends the newcomer turn, and the best-ranked Writer goes next. Measured with 2-second offers on the code before and after the fix:
+
+| Silent fakes | Ignored offers before | Ignored offers after | Job time before | Job time after |
+|---|---|---|---|---|
+| 0 | 0 | 0 | 0.6 s | 0.6 s |
+| 5 | 5 | 1 | 9.8 s | 3.0 s |
+| 20 | 20 | 1 | 41.7 s | 4.4 s |
+
+`tests/security/test_newcomer_stall.py` fails on the old code and passes on the new code.
 
 After the attack, the fake accounts stay in the list as offline.

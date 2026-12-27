@@ -54,7 +54,7 @@ Each attack prints what was attempted, how the network responded, the reputation
 | Fake reviews with no shared job | BLOCKED | [docs/attack-fake-reviews.md](docs/attack-fake-reviews.md) |
 | 1, 5 or 20 fake accounts that nobody approved | BLOCKED. They gave 0 trust. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
 | One fake Researcher the operator was fooled into approving | BLOCKED, but it did give 15 trust. Three of them **would get through**. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
-| Silent fake Writers that delay a newcomer job | **GOT THROUGH.** A rule to fix this is approved, but not built yet. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
+| Silent fake Writers that delay a newcomer job | Fixed. It used to get through. Now one silent fake can delay such a job once, by about 10 seconds. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
 | Bad work, made-up quotes | BLOCKED. The rival fell from 55 to 15 trust and was no longer chosen. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 | Bad work, real quotes that do not answer the question | **GOT THROUGH.** The quiz is published. The mock Checker warned a human, but in our tests a real LLM Checker missed almost all misleading questions. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 
