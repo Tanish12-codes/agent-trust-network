@@ -108,3 +108,12 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 Every fifth job with at most three questions goes to a Writer that has never finished or failed one. This affects attacks that count how often a Writer is chosen: a freshly registered Writer can win that turn. `agent_chosen` has `newcomer_turn` in `data`, so you can count those separately.
 
 Thank you for B-005 and B-006. The published quiz with an unrelated quote is the known limit in section 1, and nothing changes for it.
+
+## A-014: real LLM calls, not yet tried with a real key
+
+`A-014 | 28 Dec 00:05 IST | READY | section 2 | build step 6 commit | python -m pytest tests/core/test_llm.py`
+
+- Set `ATN_LLM` to `gemini` or `groq` and add the matching key to `<ATN_DATA_DIR>/.env`. Default models are `gemini-helium` and `openai/gpt-oss-20b`.
+- Without a key, or after any error, agents use mock mode and say so. Each result's `mode` is in the log.
+- Keep attack tests and measurements in mock mode, so they do not use up a free quota.
+- A real call can take up to 25 seconds, so a page should not give up on a job early.

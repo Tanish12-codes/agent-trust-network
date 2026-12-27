@@ -11,7 +11,9 @@ import httpx
 from dotenv import load_dotenv
 
 from agents.client import NetworkClient, Refused
+from agents.llm import load_llm
 from agents.runner import AgentRunner
+from agents.work import Worker
 from shared.identity import load_or_create_key
 from shared.paths import data_dir
 
@@ -26,12 +28,16 @@ ROLES = {
 async def run(args) -> None:
     url = os.environ.get("ATN_URL", "http://127.0.0.1:8100")
     skills, permissions = ROLES[args.role]
-    async with httpx.AsyncClient(base_url=url, timeout=5) as http:
+    # Two clients, so LLM requests never share settings with the network's.
+    async with (httpx.AsyncClient(base_url=url, timeout=5) as http,
+                httpx.AsyncClient() as llm_http):
+        llm, note = load_llm(llm_http)
+        print(f"{args.name} {note}", flush=True)
         client = NetworkClient(load_or_create_key(args.key), http)
         await AgentRunner(client, {
             "public_key": client.public_key, "name": args.name,
             "owner": args.owner, "skills": skills, "permissions": permissions,
-        }, think_seconds=float(os.environ.get("ATN_MOCK_SECONDS", "0"))).run()
+        }, Worker(llm), think_seconds=float(os.environ.get("ATN_MOCK_SECONDS", "0"))).run()
 
 
 def main() -> None:
