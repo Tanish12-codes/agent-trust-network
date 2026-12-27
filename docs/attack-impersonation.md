@@ -2,7 +2,7 @@
 
 Status: the script is `attacks/impersonation.py`. Run it with `python -m attacks.impersonation` while the network is running. "Expected" means what a safe network should do. The script's output shows what ours really did.
 
-**Not built yet:** step 1 below. The victim has only its starting trust until the network can run jobs, and the script's output says so.
+**Different from the plan:** in step 1 below, the operator approves the victim, which gives it 50 trust. Earning trust from jobs is not built yet, and the script's output says so. The attacker never uses the operator key.
 
 ## Goal
 
