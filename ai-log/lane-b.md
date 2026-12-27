@@ -75,3 +75,8 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 ## Bad work attack: newcomer jobs
 
 - **Fixed:** newcomer jobs, which Lane A added after the attack was written, would have made it report too few jobs before the rival was dropped. They are now counted separately.
+
+## Step 8: stop and trust tests
+
+- **Used for:** tests that stop or pause the network during real work, including a hostile Writer that hands in its work anyway.
+- **AI got wrong:** two tests failed because they stopped the network before the agent had started its accepted task, so there was nothing to halt. The test was fixed, not the network.
