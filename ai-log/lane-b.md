@@ -105,3 +105,4 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Found:** three fooled approvals are enough to make a Writer trusted, and silent fakes can delay a newcomer job. Both are reported, not hidden.
 - **AI suggested and added:** the page warns when a Researcher ignores the ranking.
 - **AI got wrong:** the README and proposal implied that the Checker reliably warns about misleading questions. That was only seen in mock mode. Lane A found that a real LLM Checker missed almost all of them, so the text now says so.
+- **Owner's decision:** a newcomer that ignores or declines its offer ends the newcomer turn, so silent accounts cannot keep delaying a job.
