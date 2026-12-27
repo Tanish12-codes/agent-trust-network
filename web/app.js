@@ -135,6 +135,9 @@ function addEvents(events) {
     const item = element("li");
     item.append(element("span", `${new Date(event.time_ms).toLocaleTimeString()}  `, "time"));
     item.append(element("strong", event.what), element("div", event.why, "why"));
+    if (event.type === "agent_chosen" && event.data.followed_rule === false) {
+      item.append(element("div", "Warning: this was not the top-ranked agent.", "stopped"));
+    }
     list.prepend(item);
     lastEvent = event.seq;
   }
