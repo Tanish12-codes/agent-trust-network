@@ -6,6 +6,7 @@ inside the caller's transaction.
 """
 
 import json
+import math
 import secrets
 import time
 from pathlib import Path
@@ -106,7 +107,7 @@ def accept(db, settings: Settings, message: dict) -> dict:
 
     db.execute(
         "UPDATE tasks SET state = 'accepted', expires_at = ? WHERE task_id = ?",
-        (int(time.time()) + settings.task_seconds, task["task_id"]),
+        (_deadline(settings.task_seconds), task["task_id"]),
     )
     if task["kind"] == "research":
         update_job(db, task["job_id"], researcher=task["agent_id"])
@@ -424,9 +425,14 @@ def _add_task(db, job_id, kind, agent_id, state, seconds, invitation=None) -> st
         "INSERT INTO tasks (task_id, job_id, agent_id, kind, state, attempt,"
         " expires_at, invitation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (task_id, job_id, agent_id, kind, state, attempt,
-         int(time.time()) + seconds, invitation),
+         _deadline(seconds), invitation),
     )
     return task_id
+
+
+def _deadline(seconds: int) -> int:
+    """Rounded up, so an agent always gets at least this many seconds."""
+    return math.ceil(time.time()) + seconds
 
 
 def _find_task(db, task_id) -> dict | None:

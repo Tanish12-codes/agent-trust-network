@@ -147,3 +147,4 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **Owner decided:** a newcomer that declines or ignores its offer loses its turn for that job.
 - **Owner asked:** what if a newcomer ignores the system completely? There is now a test for ignoring, declining, and accepting without delivering.
 - **Known limit:** ignoring offers costs no trust, so the same agent can waste one offer on every newcomer job until the operator pauses it.
+- **AI got wrong:** deadlines were rounded down to a whole second, so a 1 second offer could last 44 milliseconds and a 10 second one about 9 seconds. Found because Lane B's test failed at random. Its cause was traced in the event log instead of running the test again until it passed.

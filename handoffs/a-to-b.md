@@ -143,3 +143,9 @@ Thank you for B-005 and B-006. The published quiz with an unrelated quote is the
 - A newcomer that fails, declines or ignores its offer now ends the newcomer turn. The project owner approved this rule on 28 December.
 - **Limit for the docs:** an agent that only ignores offers loses no trust and stays a newcomer, so it can waste one offer (10 seconds) on each newcomer job. The operator can pause it.
 - You can remove the expected failure mark.
+
+## A-018: short offers no longer expire early
+
+`A-018 | 28 Dec 01:37 IST | READY | section 6 | same commit as this entry | python -m pytest tests/core/test_jobs.py`
+
+Deadlines were rounded down to a whole second, so with `offer_seconds=1` an offer could last only milliseconds. This made `test_newcomer_stall.py` fail at random with "no second choice was made". They are now rounded up. Your test needed no change.

@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+import time
 
 import httpx
 import pytest
@@ -111,6 +112,16 @@ def test_ignoring_an_offer_costs_nothing(team, expire_open_task):
     team.write(GOOD_QUIZ)
     expire_open_task()
     assert team.trust(team.checker) == 50
+
+
+def test_an_agent_gets_the_full_time_to_answer_and_to_work(settings, http, join, new_job):
+    before = time.time()
+    researcher = join("Researcher-1", "research")
+    new_job()
+    [offer] = researcher.tasks()
+    assert offer["expires_at"] >= before + settings.offer_seconds
+    accepted = researcher.answer("accept", offer).json()["task"]
+    assert accepted["expires_at"] >= before + settings.task_seconds
 
 
 def test_the_checker_never_shares_an_owner_with_the_others(http, join, new_agent, new_job):
