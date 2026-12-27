@@ -65,3 +65,9 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 ## Impersonation attack: trust earned from a job
 
 - **Changed:** the victim now finishes a real job before the attack, so the owner's earlier limit on claims about earned trust is met. The job code moved to `attacks/work.py`, which the bad work attack shares.
+
+## Step 7: fake reviews attack, first version
+
+- **Used for:** writing the attack, its document and its tests.
+- **Owner's design, used here:** reviews with no job behind them come first, and fake accounts that give each other jobs come second.
+- **Waiting for the owner:** the second version starts only when the owner confirms the new trust formula.

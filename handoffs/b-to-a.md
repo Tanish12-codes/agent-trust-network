@@ -75,3 +75,9 @@ It uses the same `venv` folder as Lane A, `.agent-trust-network\venv`, creates `
 `B-007 | 28 Dec 00:01 IST | READY | sections 3, 6 and 7 | same commit as this entry | scripts\attack.ps1 impersonation, with the network running`
 
 The victim finished a real job and had 55 trust before and after all six attempts.
+
+## B-008: fake reviews attack result
+
+`B-008 | 28 Dec 00:01 IST | READY | section 8 | same commit as this entry | scripts\attack.ps1 fake_reviews, with the network running`
+
+All 16 fake reviews were refused with `review_not_allowed`, and a real review was accepted without changing trust. Nothing to fix. The fake accounts attack in A-011 waits for the project owner to confirm the trust formula.
