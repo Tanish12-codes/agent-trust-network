@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # Raise this number whenever the tables below change.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -68,6 +68,15 @@ CREATE TABLE IF NOT EXISTS trust_changes (
     change   INTEGER NOT NULL,
     partner  TEXT,
     PRIMARY KEY (job_id, agent_id)
+);
+CREATE TABLE IF NOT EXISTS reviews (
+    job_id   TEXT NOT NULL REFERENCES jobs (job_id),
+    reviewer TEXT NOT NULL REFERENCES agents (agent_id),
+    subject  TEXT NOT NULL REFERENCES agents (agent_id),
+    rating   INTEGER NOT NULL,
+    comment  TEXT NOT NULL,
+    time     INTEGER NOT NULL,
+    PRIMARY KEY (job_id, reviewer, subject)
 );
 CREATE TABLE IF NOT EXISTS used_nonces (
     sender  TEXT NOT NULL,

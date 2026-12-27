@@ -15,7 +15,6 @@ from network.events import add_event
 from shared.text import split_sentences, words
 from verifier import verify_quiz
 
-GAIN = 5
 FAILED_WORK = -10
 
 
@@ -120,12 +119,12 @@ def _complete(db, job: dict, checker_agreed: bool) -> None:
     add_event(db, "job_completed", f"The quiz is published: {job['title']}",
               "Every question passed the code checks", actor="network", job_id=job_id)
 
-    reason = "The job was completed and its quiz passed the code checks"
-    trust.change(db, job_id, job["researcher"], "research", GAIN, reason, job["checker"])
-    trust.change(db, job_id, job["writer"], "write_quiz", GAIN, reason, job["researcher"])
+    researcher, writer, checker = job["researcher"], job["writer"], job["checker"]
+    workers = [(researcher, "research", checker, "check_quiz"),
+               (writer, "write_quiz", researcher, "research")]
     if checker_agreed:
-        trust.change(db, job_id, job["checker"], "check_quiz", GAIN, reason,
-                     job["researcher"])
+        workers.append((checker, "check_quiz", researcher, "research"))
+    trust.reward(db, job_id, workers)
 
 
 def _drop_quiz(db, job: dict, problem: str) -> None:

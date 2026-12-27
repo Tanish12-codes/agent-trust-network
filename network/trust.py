@@ -7,6 +7,10 @@ from network.errors import ApiError
 from network.events import add_event
 
 APPROVED_SCORE = 50
+GAIN = 5
+
+# Less than registry.TRUSTED, so one dishonest partner can never make anyone trusted.
+MOST_FROM_ONE_PARTNER = 15
 
 
 def approve(db, agent_id: str, skill: str, reason: str) -> dict:
@@ -32,6 +36,38 @@ def approve(db, agent_id: str, skill: str, reason: str) -> dict:
             data={"skill": skill, "change": after - before, "trust_after": after},
         )
     return registry.find_agent(db, agent_id)
+
+
+def reward(db, job_id: str, workers: list[tuple]) -> None:
+    """Reward agents for a completed job.
+
+    workers holds (agent ID, skill, partner ID, partner's skill). Every limit is
+    worked out before any score moves, so the order makes no difference.
+    """
+    rewards = [(worker, *_gain_for(db, *worker)) for worker in workers]
+    for (agent_id, skill, partner, _), points, reason in rewards:
+        change(db, job_id, agent_id, skill, points, reason, partner)
+
+
+def _gain_for(db, agent_id, skill, partner_id, partner_skill) -> tuple[int, str]:
+    """Return the points this partner may give, and why."""
+    agent = registry.find_agent(db, agent_id)
+    partner = registry.find_agent(db, partner_id)
+    if partner["trust"][partner_skill] < registry.TRUSTED:
+        return 0, f"No gain: its partner {partner['name']} is not trusted"
+    if partner["owner"] == agent["owner"]:
+        return 0, f"No gain: its partner {partner['name']} has the same owner"
+
+    given = db.execute(
+        "SELECT COALESCE(SUM(change), 0) FROM trust_changes"
+        " WHERE agent_id = ? AND skill = ? AND partner = ? AND change > 0",
+        (agent_id, skill, partner_id),
+    ).fetchone()[0]
+    points = min(GAIN, MOST_FROM_ONE_PARTNER - given)
+    if points <= 0:
+        return 0, (f"No gain: its partner {partner['name']} already gave"
+                   f" the most it can, {MOST_FROM_ONE_PARTNER}")
+    return points, "The job was completed and its quiz passed the code checks"
 
 
 def change(db, job_id, agent_id, skill, points, reason, partner=None) -> None:
