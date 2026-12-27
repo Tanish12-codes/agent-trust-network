@@ -27,3 +27,9 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 
 - **Used for:** drafting `docs/attack-impersonation.md`.
 - **Owner's rule:** the plan names no endpoints or message formats, because contract v1 is not agreed yet.
+
+## Step 3: verifier for contract v1
+
+- **Owner decided:** start the contract v1 work now, while v1 was on `lane-a` but not yet merged to `main`. Later the owner put the verifier first, because the three-agent job needs it.
+- **Used for:** updating the verifier to the v1 rules in request B-001.
+- **Test changes:** the old good quotes were only parts of sentences, so they were replaced with whole sentences to match v1. Seven expected-failure markers were removed because v1 stops those cheats. The eighth stays as a known limit.

@@ -38,3 +38,11 @@ And one rule for jobs, because the verifier cannot see the order:
 **Why:** `pytest-asyncio` 0.26.0 with pytest 9.2.0 stops every test from loading, with `'FixtureManager' object has no attribute '_arg2fixturedefs'`.
 
 **What it breaks:** nothing. Until a clean virtual environment exists, add `-p no:asyncio` to test commands.
+
+## B-003: verifier follows contract v1
+
+`B-003 | 27 Dec 23:20 IST | READY | section 1 | same commit as this entry | python -m pytest tests/security -p no:asyncio`
+
+`verifier.verify_quiz` now applies all six v1 rules. Its input and output are unchanged.
+
+Reason codes: `chapter_not_text`, `question_not_object`, `question_not_text`, `answer_not_text`, `source_quote_not_text`, `options_not_four_strings`, `question_blank`, `answer_blank`, `source_quote_blank`, `option_blank`, `repeated_question`, `duplicate_options`, `answer_not_in_options`, `quote_not_a_chapter_sentence`, `answer_not_in_quote`, `other_option_in_quote`.

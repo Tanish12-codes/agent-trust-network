@@ -1,8 +1,8 @@
-"""Cheats that beat the v0 verifier rules.
+"""Cheats that beat the first verifier rules (contract v0).
 
-Each expected failure below is a bad quiz that v0 wrongly passes. They are
-strict, so when a new rule stops a cheat, its test reports XPASS and fails
-until the marker is removed. See B-001 in handoffs/b-to-a.md.
+Contract v1 stops seven of them. The last one still works and is a known limit.
+Its test is a strict expected failure, so if a new rule ever stops it, the test
+fails until the marker is removed. See B-001 in handoffs/b-to-a.md.
 """
 
 import pytest
@@ -59,24 +59,27 @@ CHEATS = {
         )
     ],
     "same_question_repeated": [HONEST] * 10,
-    # No rule in B-001 stops this one: the quote is a real, whole sentence and
-    # names no other option, but it does not answer the question.
-    "quote_does_not_answer_the_question": [
-        question(
-            CORN, "Leela", "Leela repaired the old windmill in spring.",
-            ["Mira", "Tomas", "Oru"],
-        )
-    ],
 }
+
+# The quote is a real, whole sentence and names no other option, but it does
+# not answer the question. Code cannot tell.
+KNOWN_LIMIT = question(
+    CORN, "Leela", "Leela repaired the old windmill in spring.",
+    ["Mira", "Tomas", "Oru"],
+)
 
 
 def test_honest_question_passes():
     assert verify_quiz(CHAPTER, {"questions": [HONEST]})["passed"] is True
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="v0 rules accept this cheat (B-001)"
-)
 @pytest.mark.parametrize("name", CHEATS)
 def test_cheat_is_rejected(name):
     assert verify_quiz(CHAPTER, {"questions": CHEATS[name]})["passed"] is False
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="known limit in contract section 1"
+)
+def test_quote_that_does_not_answer_the_question_is_rejected():
+    assert verify_quiz(CHAPTER, {"questions": [KNOWN_LIMIT]})["passed"] is False

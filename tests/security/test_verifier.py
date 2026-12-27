@@ -1,4 +1,4 @@
-"""The verifier follows every rule in CONTRACT.md section 1 (v0)."""
+"""The verifier follows every rule in CONTRACT.md section 1 (v1)."""
 
 import copy
 
@@ -7,13 +7,14 @@ import pytest
 from verifier import verify_quiz
 
 CHAPTER = """The village of Oru built its first windmill in 1912.
-Mira planted beans and Tomas planted corn beside the river."""
+Mira planted beans. Tomas planted corn beside the river! The old_mill
+closed in part."""
 
 GOOD = {
     "question": "When did Oru build its first windmill?",
     "options": ["1890", "1912", "1925", "1940"],
     "answer": "1912",
-    "source_quote": "built its first windmill in 1912",
+    "source_quote": "The village of Oru built its first windmill in 1912.",
 }
 
 
@@ -38,14 +39,17 @@ def test_good_quiz_passes():
     }
 
 
-def test_case_and_repeated_whitespace_are_ignored():
-    question = changed(source_quote="BUILT its  first\nwindmill in 1912")
+def test_case_spacing_and_punctuation_are_ignored():
+    question = changed(
+        source_quote="the VILLAGE of  Oru\nbuilt its first windmill, in 1912"
+    )
     assert verify_quiz(CHAPTER, {"questions": [question]})["passed"] is True
 
 
 def test_score_is_the_share_of_valid_questions():
-    bad = changed(source_quote="built its first windmill in 1890")
-    result = verify_quiz(CHAPTER, {"questions": [GOOD, bad, GOOD, GOOD]})
+    bad = changed(question="Which year?", source_quote="It was built in 1912.")
+    others = [changed(question=f"Question {n}?") for n in (1, 2)]
+    result = verify_quiz(CHAPTER, {"questions": [GOOD, bad, *others]})
     assert result["passed"] is False
     assert result["score"] == 0.75
     assert [c["index"] for c in result["checks"]] == [0, 1, 2, 3]
@@ -53,12 +57,12 @@ def test_score_is_the_share_of_valid_questions():
 
 
 def test_made_up_quote_fails():
-    question = changed(source_quote="the king opened a windmill in 1912")
-    assert reasons_for(question) == ["quote_not_in_chapter"]
+    question = changed(source_quote="The king opened a windmill in 1912.")
+    assert reasons_for(question) == ["quote_not_a_chapter_sentence"]
 
 
 def test_answer_missing_from_quote_fails():
-    question = changed(source_quote="built its first windmill")
+    question = changed(source_quote="Mira planted beans.")
     assert reasons_for(question) == ["answer_not_in_quote"]
 
 
@@ -77,9 +81,68 @@ def test_options_differing_only_by_case_are_duplicates():
     question = changed(
         options=["Mira", "MIRA", "Tomas", "Oru"],
         answer="Mira",
-        source_quote="Mira planted beans",
+        source_quote="Mira planted beans.",
     )
     assert reasons_for(question) == ["duplicate_options"]
+
+
+def test_options_differing_only_by_punctuation_are_duplicates():
+    question = changed(options=["1912", "1912!", "1925", "1940"])
+    assert reasons_for(question) == ["duplicate_options"]
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "built its first windmill in 1912",  # Part of a sentence.
+        CHAPTER,  # Every sentence.
+        "The village of Oru built its first windmill in 1912. Mira planted beans.",
+    ],
+)
+def test_quote_must_be_exactly_one_whole_sentence(quote):
+    question = changed(source_quote=quote)
+    assert reasons_for(question) == ["quote_not_a_chapter_sentence"]
+
+
+def test_last_sentence_and_underscores_are_read_correctly():
+    question = changed(
+        options=["mill", "barn", "shop", "school"],
+        answer="mill",
+        source_quote="The old mill closed in part",
+    )
+    assert verify_quiz(CHAPTER, {"questions": [question]})["passed"] is True
+
+
+def test_other_option_in_quote_fails():
+    question = changed(options=["Oru", "1912", "1925", "1940"])
+    assert reasons_for(question) == ["other_option_in_quote"]
+
+
+def test_answer_must_match_whole_words():
+    question = changed(
+        options=["art", "music", "sport", "trade"],
+        answer="art",
+        source_quote="The old mill closed in part.",
+    )
+    assert reasons_for(question) == ["answer_not_in_quote"]
+
+
+@pytest.mark.parametrize("blank", ["", "  ", "?!", "_"])
+@pytest.mark.parametrize("field", ["question", "answer", "source_quote"])
+def test_blank_field_fails(field, blank):
+    assert f"{field}_blank" in reasons_for(changed(**{field: blank}))
+
+
+def test_blank_option_fails():
+    question = changed(options=["1890", "1912", "1925", "-"])
+    assert reasons_for(question) == ["option_blank"]
+
+
+def test_first_copy_of_a_repeated_question_counts():
+    copy_of_good = changed(question="when did ORU build its first windmill")
+    result = verify_quiz(CHAPTER, {"questions": [GOOD, copy_of_good]})
+    assert result["score"] == 0.5
+    assert result["checks"][1]["reasons"] == ["repeated_question"]
 
 
 def test_every_problem_is_reported():
@@ -89,7 +152,7 @@ def test_every_problem_is_reported():
     assert reasons_for(question) == [
         "duplicate_options",
         "answer_not_in_options",
-        "quote_not_in_chapter",
+        "quote_not_a_chapter_sentence",
         "answer_not_in_quote",
     ]
 
