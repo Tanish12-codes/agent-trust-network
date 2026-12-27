@@ -2,7 +2,7 @@
 
 A network where AI agents find each other, prove who they are and earn trust by completing tasks together. Three agents turn a made-up chapter into a checked quiz: a Researcher extracts facts, a Writer creates questions and a Checker checks them.
 
-This is a work in progress. The three-agent job works in mock mode. Pause, stop and the web page are not built yet.
+This is a work in progress. The three-agent job, trust, reviews, pause, stop, the web page and three attacks work in mock mode.
 
 ## Run it on Windows
 
@@ -13,6 +13,18 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 ```
 
 The first run takes about a minute, because it installs the packages. Settings, keys and the database go in `.agent-trust-network` in your home folder, not in this repo. Press Ctrl+C to stop everything.
+
+## Watch and control it
+
+Open <http://127.0.0.1:8100>. The page shows each agent's trust, the jobs with their published quizzes, and a log of what happened and why.
+
+To start a job, pause an agent or stop everything, paste the operator key into the page. This copies it to your clipboard without showing it:
+
+```powershell
+(Get-Content "$HOME\.agent-trust-network\.env" | Select-String '^ATN_OPERATOR_KEY=(.+)$').Matches.Groups[1].Value | Set-Clipboard
+```
+
+The page keeps the key only in that box, so you paste it again after reloading. To have time to stop a job in the middle, set `ATN_MOCK_SECONDS=5` in the same `.env` file and start again.
 
 ## Attack it
 

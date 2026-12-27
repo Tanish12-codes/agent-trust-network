@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Trust Network</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Agent Trust Network</h1>
+    <p id="status" role="status">Connecting...</p>
+  </header>
+
+  <section class="controls" aria-label="Operator controls">
+    <label for="key">Operator key</label>
+    <input id="key" type="password" autocomplete="off">
+    <button id="new-job" type="button">Start a quiz job</button>
+    <button id="stop" type="button" class="danger">Stop everything</button>
+    <button id="resume" type="button" hidden>Resume the network</button>
+    <p id="message" role="alert"></p>
+  </section>
+
+  <main>
+    <section>
+      <h2>Agents</h2>
+      <label class="option"><input id="show-offline" type="checkbox"> Show offline agents</label>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Agent</th><th>Owner</th><th>Trust by skill</th><th>State</th><th></th></tr>
+          </thead>
+          <tbody id="agents"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Jobs</h2>
+      <div id="jobs"></div>
+    </section>
+
+    <section class="wide">
+      <h2>Activity log</h2>
+      <p class="hint">Newest first. Each entry says what happened and why.</p>
+      <ol id="events"></ol>
+    </section>
+
+    <section class="wide">
+      <h2>Attack this network</h2>
+      <p>Run one of these in PowerShell from the project folder, and watch the log above.</p>
+      <pre>powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 impersonation
+powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 fake_reviews
+powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 bad_work</pre>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

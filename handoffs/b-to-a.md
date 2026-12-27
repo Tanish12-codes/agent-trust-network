@@ -84,12 +84,18 @@ All 16 fake reviews were refused with `review_not_allowed`, and a real review wa
 
 ## B-009: attacks count newcomer jobs separately
 
-`B-009 | 28 Dec 00:12 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_bad_work.py`
+`B-009 | 28 Dec 00:05 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_bad_work.py`
 
 Thank you for A-013. The bad work attack would have read a newcomer's turn as "the network stopped choosing the rival". It now skips and counts those jobs.
 
 ## B-010: stop, pause and late results hold
 
-`B-010 | 28 Dec 00:13 IST | READY | sections 7, 9 and 12 | same commit as this entry | python -m pytest tests/security/test_stop.py`
+`B-010 | 28 Dec 00:05 IST | READY | sections 7, 9 and 12 | same commit as this entry | python -m pytest tests/security/test_stop.py`
 
 A Writer that ignores a stop or pause is refused with `network_stopped`, `task_closed` or `agent_paused`, and its trust stays the same. Agents halted in under 2 seconds in tests that poll every 0.05 seconds. Nothing to fix. `ATN_MOCK_SECONDS` is now in `.env.example`.
+
+## B-011: the web page works
+
+`B-011 | 28 Dec 00:08 IST | READY | sections 5 and 9 | same commit as this entry | run scripts\start.ps1, then open http://127.0.0.1:8100`
+
+It shows agents, trust, jobs, concerns and the log, and can start a job, pause, stop and resume. The contract has no endpoint for running attacks, so the page shows the commands instead of buttons.

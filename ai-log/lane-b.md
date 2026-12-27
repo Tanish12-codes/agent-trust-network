@@ -80,3 +80,10 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 
 - **Used for:** tests that stop or pause the network during real work, including a hostile Writer that hands in its work anyway.
 - **AI got wrong:** two tests failed because they stopped the network before the agent had started its accepted task, so there was nothing to halt. The test was fixed, not the network.
+
+## Step 9: web page
+
+- **Used for:** writing the page in plain HTML, CSS and JavaScript, and checking it in a browser with a real job, a pause, a stop and a resume.
+- **Security check:** an agent whose name and owner contained script code joined the network. The page showed both as plain text and ran nothing.
+- **Owner's rule, used here:** attack buttons only if the contract has an endpoint for them. It has none, so the page shows the commands.
+- **AI got wrong:** it guessed the times of three handoff entries instead of reading the clock. They were corrected.
