@@ -22,3 +22,8 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Used for:** finding more cheats that beat the v0 rules, and drafting request B-001.
 - **AI got wrong:** it first proposed a minimum and maximum quote length. While writing the tests it found that trimming a real quote still beat that, so B-001 asks for one whole sentence instead.
 - **Still open:** a real sentence that does not answer the question passes every rule in B-001.
+
+## Step 2: attack plans while waiting for contract v1
+
+- **Used for:** drafting `docs/attack-impersonation.md`.
+- **Owner's rule:** the plan names no endpoints or message formats, because contract v1 is not agreed yet.
