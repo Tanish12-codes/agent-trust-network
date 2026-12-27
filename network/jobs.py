@@ -155,7 +155,7 @@ def invite(db, settings: Settings, message: dict, envelope: dict) -> dict:
     best = ranked[0]
     followed_rule = writer == best["agent_id"]
     why = explain(ranked, "write_quiz", job_id)
-    newcomer_turn = _is_newcomer_turn(find_job(db, job_id)) and _is_newcomer(db, best)
+    newcomer_turn = _is_newcomer_turn(db, find_job(db, job_id)) and _is_newcomer(db, best)
     if newcomer_turn:
         why = f"Every fifth small job goes to a newcomer first. {why}"
     close_task(db, task, "done")
@@ -255,14 +255,19 @@ def _candidates(db, settings: Settings, job_id: str, kind: str) -> list[dict]:
         if agent["agent_id"] not in used and agent["owner"] not in blocked_owners
     ]
     eligible = [view for view in views if view["eligible"][skill]]
-    if kind == "write" and _is_newcomer_turn(job):
+    if kind == "write" and _is_newcomer_turn(db, job):
         return [view for view in eligible if _is_newcomer(db, view)] or eligible
     return eligible
 
 
-def _is_newcomer_turn(job: dict) -> bool:
-    """Only the first attempt is reserved. After a failure, the best Writer goes."""
-    return bool(job["newcomer_turn"]) and job["writer_attempts"] == 0
+def _is_newcomer_turn(db, job: dict) -> bool:
+    """Only the first Writer's place is reserved. If that Writer fails, declines or
+    ignores the offer, the best Writer goes next."""
+    dropped_out = db.execute(
+        "SELECT 1 FROM tasks WHERE job_id = ? AND kind = 'write'"
+        " AND state IN ('failed', 'expired', 'declined')", (job["job_id"],),
+    ).fetchone()
+    return bool(job["newcomer_turn"]) and not dropped_out
 
 
 def _is_newcomer(db, agent: dict) -> bool:
@@ -472,7 +477,7 @@ def _task_view(db, settings: Settings, task: dict) -> dict:
         details["invitation"] = json.loads(task["invitation"])
     if task["kind"] == "invite":
         details["candidates"] = _candidates(db, settings, task["job_id"], "write")
-        details["newcomer_turn"] = _is_newcomer_turn(job)
+        details["newcomer_turn"] = _is_newcomer_turn(db, job)
     elif task["state"] == "accepted":
         details["chapter"] = job["chapter"]
         details["question_count"] = job["question_count"]

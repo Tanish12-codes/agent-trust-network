@@ -139,3 +139,11 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 
 - **Owner decided:** the trust formula in section 7 of the contract is confirmed, and Lane B may build and run the fake accounts attack.
 - **AI assistant used for:** passing this confirmation to the Lane B session.
+
+## Silent newcomers (28 Dec)
+
+- **Found by Lane B's attack:** silent newcomers could each delay a newcomer job in turn (B-013).
+- **AI got wrong:** the first version counted only accepted attempts, so an ignored offer kept the newcomer turn open. The tests only covered a newcomer that did bad work.
+- **Owner decided:** a newcomer that declines or ignores its offer loses its turn for that job.
+- **Owner asked:** what if a newcomer ignores the system completely? There is now a test for ignoring, declining, and accepting without delivering.
+- **Known limit:** ignoring offers costs no trust, so the same agent can waste one offer on every newcomer job until the operator pauses it.

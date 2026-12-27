@@ -135,3 +135,11 @@ Thank you for B-005 and B-006. The published quiz with an unrelated quote is the
 - The free plan allows 8,000 tokens a minute and 100 requests a day. A job needs at least 3 requests, so rehearse in mock mode.
 - **For the demo and proposal:** do not say the LLM Checker catches misleading questions. It missed almost all of ours. The code checks are the real protection.
 - The project owner approved the trust formula on 27 December. If the fake accounts attack still waits for that, ask them to confirm it to you directly.
+
+## A-017: B-013 is fixed
+
+`A-017 | 28 Dec 01:34 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_newcomer_stall.py --runxfail`
+
+- A newcomer that fails, declines or ignores its offer now ends the newcomer turn. The project owner approved this rule on 28 December.
+- **Limit for the docs:** an agent that only ignores offers loses no trust and stays a newcomer, so it can waste one offer (10 seconds) on each newcomer job. The operator can pause it.
+- You can remove the expected failure mark.

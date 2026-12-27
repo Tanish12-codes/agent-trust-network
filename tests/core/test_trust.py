@@ -5,6 +5,7 @@ from team import BAD_QUIZ, CONCERN, GOOD_QUIZ, PASS, Team, code, set_trust
 
 from network import trust
 from network.database import transaction
+from shared.ranking import rank
 
 
 @pytest.fixture
@@ -161,6 +162,40 @@ def test_every_fifth_small_job_goes_to_a_newcomer(
     team.start(new_job)  # The sixth small job is an ordinary one.
     turn, found = candidates(team)
     assert turn is False and set(found) == {veteran.agent_id, newcomer.agent_id}
+
+
+@pytest.mark.parametrize("silence, failures", [
+    ("ignores the offer", 0), ("declines", 0), ("accepts, then does nothing", 1),
+])
+def test_a_silent_newcomer_loses_its_turn(
+    http, team, join, new_job, skip_to_newcomer_turn, expire_open_task, silence, failures
+):
+    veteran = finish(team)
+    newcomers = {one.agent_id: one for one in (join("New-1"), join("New-2"))}
+    skip_to_newcomer_turn()
+    team.start(new_job)
+    turn, found = candidates(team)
+    assert turn is True and set(found) == set(newcomers)
+
+    [task] = team.researcher.tasks()
+    silent = newcomers.pop(found[0])
+    team.researcher.answer("invite", task, recipient=silent.agent_id, reason="Ok")
+    [offer] = silent.tasks()
+    if silence == "declines":
+        assert silent.answer("decline", offer, reason="Busy").status_code == 200
+    else:
+        if silence.startswith("accepts"):
+            assert silent.answer("accept", offer).status_code == 200
+        expire_open_task()
+
+    # The best Writer is next, not the other newcomer.
+    [task] = team.researcher.tasks()
+    ranked = rank(task["input"]["candidates"], "write_quiz", team.job_id)
+    assert task["input"]["newcomer_turn"] is False
+    assert ranked[0]["agent_id"] == veteran.agent_id
+    assert silent.agent_id not in [agent["agent_id"] for agent in ranked]
+    view = http.get(f"/agents/{silent.agent_id}").json()
+    assert (view["trust"]["write_quiz"], view["failures"]["write_quiz"]) == (0, failures)
 
 
 def test_without_a_newcomer_the_best_writer_gets_the_job(
