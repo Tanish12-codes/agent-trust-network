@@ -64,7 +64,8 @@ def _hand_in(http, writer: Identity, offer: dict, make_quiz) -> None:
 
 def earn_trust(http, writer: Identity, operator_key: str, pause: float) -> dict:
     """Finish one honest job as this Writer and return the job."""
-    job, _ = run_job(http, writer, write_quiz, operator_key, pause)
-    if job["state"] != "completed" or job["writer"] != writer.agent_id:
-        raise AttackError(f"{writer.name} could not finish an honest job first")
-    return job
+    for _ in range(3):  # Another Writer may win a job, such as a newcomer's turn.
+        job, _ = run_job(http, writer, write_quiz, operator_key, pause)
+        if job["state"] == "completed" and job["writer"] == writer.agent_id:
+            return job
+    raise AttackError(f"{writer.name} could not finish an honest job first")

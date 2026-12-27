@@ -71,3 +71,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Used for:** writing the attack, its document and its tests.
 - **Owner's design, used here:** reviews with no job behind them come first, and fake accounts that give each other jobs come second.
 - **Waiting for the owner:** the second version starts only when the owner confirms the new trust formula.
+
+## Bad work attack: newcomer jobs
+
+- **Fixed:** newcomer jobs, which Lane A added after the attack was written, would have made it report too few jobs before the rival was dropped. They are now counted separately.

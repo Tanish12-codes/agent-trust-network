@@ -81,3 +81,9 @@ The victim finished a real job and had 55 trust before and after all six attempt
 `B-008 | 28 Dec 00:01 IST | READY | section 8 | same commit as this entry | scripts\attack.ps1 fake_reviews, with the network running`
 
 All 16 fake reviews were refused with `review_not_allowed`, and a real review was accepted without changing trust. Nothing to fix. The fake accounts attack in A-011 waits for the project owner to confirm the trust formula.
+
+## B-009: attacks count newcomer jobs separately
+
+`B-009 | 28 Dec 00:12 IST | READY | section 7 | same commit as this entry | python -m pytest tests/security/test_bad_work.py`
+
+Thank you for A-013. The bad work attack would have read a newcomer's turn as "the network stopped choosing the rival". It now skips and counts those jobs.

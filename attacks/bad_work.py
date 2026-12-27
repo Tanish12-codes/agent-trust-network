@@ -77,10 +77,15 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     cheats = [("Handed in wrong answers with real quotes that do not answer the"
                " question", misleading_quiz)]
     cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (MAX_JOBS - 1)
+    newcomer_jobs = 0
     for number, (tried, make_quiz) in enumerate(cheats, 1):
-        print(f"Job {number}: waiting for the agents...", file=sys.stderr, flush=True)
-        job, events = run_job(http, rival, make_quiz, operator_key, pause)
-        choice = _first_writer_choice(events)
+        while True:
+            print(f"Job {number}: waiting for the agents...", file=sys.stderr, flush=True)
+            job, events = run_job(http, rival, make_quiz, operator_key, pause)
+            choice = _first_writer_choice(events)
+            if not _went_to_a_newcomer(choice, rival):
+                break
+            newcomer_jobs += 1  # This says nothing about the rival, so try again.
         if choice["subject"] != rival.agent_id:
             report.attempts.append(Attempt(
                 "Waited to be invited again",
@@ -98,6 +103,9 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
         f"Rival {rival.agent_id}: {show_trust(before)} -> {show_trust(after)}",
         "Its trust after each change: " + ", ".join(map(str, changes)),
     ]
+    if newcomer_jobs:
+        report.notes.append(
+            f"{newcomer_jobs} more job(s) went to a newcomer first and are not counted")
     report.notes.append("the operator approved the rival first, so it had trust to lose")
     return report
 
@@ -107,6 +115,11 @@ def _first_writer_choice(events: list[dict]) -> dict:
         if event["type"] == "agent_chosen" and event["data"]["skill"] == "write_quiz":
             return event
     raise AttackError("no Writer was chosen, so the attack was not tested")
+
+
+def _went_to_a_newcomer(choice: dict, rival: Identity) -> bool:
+    """Every fifth small job is reserved for new Writers, whatever the ranking."""
+    return choice["data"]["newcomer_turn"] and choice["subject"] != rival.agent_id
 
 
 def _judge(tried: str, job: dict, events: list[dict], rival: Identity) -> Attempt:

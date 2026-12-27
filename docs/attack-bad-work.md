@@ -19,7 +19,7 @@ The attacker accepts a task and hands in wrong work as if it were done. It wants
 | Later jobs | Wrong answers with **made-up quotes** | Dropped by the code. The rival loses 10 trust, and another Writer finishes the job. |
 | Last job | Nothing: it waits to be invited | The Researcher chooses an honest Writer instead |
 
-The attack repeats made-up quotes until the network stops choosing the rival, for at most 10 jobs. The number of jobs that takes is a real measurement and is printed.
+The attack repeats made-up quotes until the network stops choosing the rival, for at most 10 jobs. The number of jobs that takes is a real measurement and is printed. Every fifth small job is reserved for a newcomer, so those jobs are counted separately.
 
 An attempt counts as `GOT THROUGH` only if the job is completed with the rival's quiz. All text comes from the server's activity log. If the honest agents are missing or the bad quiz is never checked, there is no result.
 

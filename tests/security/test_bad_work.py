@@ -44,6 +44,10 @@ def test_attack_on_a_live_network(live_network):
     trust = [int(n) for n in re.findall(r"\d+", report.reputation[1])]
     assert trust[0] == 50 and trust[-1] < 40
 
+    # The fifth job is a newcomer's turn, so it must not count as "not chosen".
+    assert "Every fifth small job" not in last.response
+    assert "1 more job(s) went to a newcomer" in str(report)
+
     # Known limit in contract section 1: this one is published. If a new rule
     # stops it, this line fails and the docs must be updated.
     assert misleading.got_through is True

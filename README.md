@@ -40,7 +40,7 @@ Each attack prints what was attempted, how the network responded, the reputation
 | Bad work, made-up quotes | BLOCKED. The rival fell from 55 to 15 trust and was no longer chosen. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 | Bad work, real quotes that do not answer the question | **GOT THROUGH.** The Checker warns a human, but the quiz is published. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
 
-Bad work takes about a minute, because it runs six real jobs.
+Bad work takes about a minute, because it runs about seven real jobs.
 
 ## Run the tests
 
