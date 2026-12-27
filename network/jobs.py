@@ -30,6 +30,10 @@ MAX_WRITER_ATTEMPTS = 3
 MISSED_DEADLINE = -5
 MOST_HALTED = 50
 
+# Every fifth small job goes to a new Writer first, so newcomers get a chance.
+NEWCOMER_EVERY = 5
+SMALL_JOB = 3
+
 
 # --- Creating and reading jobs ---
 
@@ -38,10 +42,14 @@ def create_job(db, settings, title: str, question_count: int, chapter: str | Non
     if not split_sentences(chapter):
         raise ApiError("malformed", "The chapter has no sentences")
     job_id = f"job_{secrets.token_hex(6)}"
+    earlier = db.execute(
+        "SELECT COUNT(*) FROM jobs WHERE question_count <= ?", (SMALL_JOB,)
+    ).fetchone()[0]
+    newcomer_turn = question_count <= SMALL_JOB and (earlier + 1) % NEWCOMER_EVERY == 0
     db.execute(
-        "INSERT INTO jobs (job_id, title, chapter, question_count, created_at)"
-        " VALUES (?, ?, ?, ?, ?)",
-        (job_id, title, chapter, question_count, int(time.time())),
+        "INSERT INTO jobs (job_id, title, chapter, question_count, created_at,"
+        " newcomer_turn) VALUES (?, ?, ?, ?, ?, ?)",
+        (job_id, title, chapter, question_count, int(time.time()), newcomer_turn),
     )
     add_event(
         db, "job_created", f"New job: {title}", "The operator asked for a quiz",
@@ -146,14 +154,19 @@ def invite(db, settings: Settings, message: dict, envelope: dict) -> dict:
 
     best = ranked[0]
     followed_rule = writer == best["agent_id"]
+    why = explain(ranked, "write_quiz", job_id)
+    newcomer_turn = _is_newcomer_turn(find_job(db, job_id)) and _is_newcomer(db, best)
+    if newcomer_turn:
+        why = f"Every fifth small job goes to a newcomer first. {why}"
     close_task(db, task, "done")
     add_event(
         db, "agent_chosen",
         f"{agent_name(db, task['agent_id'])} invited {agent_name(db, writer)}",
-        explain(ranked, "write_quiz", job_id) if followed_rule
+        why if followed_rule
         else f"The Researcher ignored the ranking, which prefers {best['name']}",
         actor=task["agent_id"], subject=writer, job_id=job_id,
         data={"skill": "write_quiz", "followed_rule": followed_rule,
+              "newcomer_turn": newcomer_turn,
               "candidates": _summary(ranked, "write_quiz"), "agent_reason": reason},
     )
     _offer(db, settings, job_id, "write", writer, invitation=json.dumps(envelope))
@@ -241,7 +254,24 @@ def _candidates(db, settings: Settings, job_id: str, kind: str) -> list[dict]:
         for agent in registry.list_agents(db, skill)
         if agent["agent_id"] not in used and agent["owner"] not in blocked_owners
     ]
-    return [view for view in views if view["eligible"][skill]]
+    eligible = [view for view in views if view["eligible"][skill]]
+    if kind == "write" and _is_newcomer_turn(job):
+        return [view for view in eligible if _is_newcomer(db, view)] or eligible
+    return eligible
+
+
+def _is_newcomer_turn(job: dict) -> bool:
+    """Only the first attempt is reserved. After a failure, the best Writer goes."""
+    return bool(job["newcomer_turn"]) and job["writer_attempts"] == 0
+
+
+def _is_newcomer(db, agent: dict) -> bool:
+    """True for a Writer that has never finished or failed a writing task."""
+    finished = db.execute(
+        "SELECT COUNT(*) FROM tasks WHERE agent_id = ? AND kind = 'write'"
+        " AND state IN ('done', 'failed')", (agent["agent_id"],),
+    ).fetchone()[0]
+    return finished == 0 and agent["failures"]["write_quiz"] == 0
 
 
 def _can_still_invite(db, settings: Settings, job: dict) -> bool:
@@ -442,7 +472,7 @@ def _task_view(db, settings: Settings, task: dict) -> dict:
         details["invitation"] = json.loads(task["invitation"])
     if task["kind"] == "invite":
         details["candidates"] = _candidates(db, settings, task["job_id"], "write")
-        details["newcomer_turn"] = False  # Newcomer jobs come later.
+        details["newcomer_turn"] = _is_newcomer_turn(job)
     elif task["state"] == "accepted":
         details["chapter"] = job["chapter"]
         details["question_count"] = job["question_count"]

@@ -100,3 +100,11 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 - **You can measure now:** time from stop to halt, and changes accepted after a stop, as section 12 describes.
 - **New setting:** `ATN_MOCK_SECONDS` makes agents wait before each piece of work, so you can stop them in the middle. Please add it to `.env.example`. It must stay well below 60, or tasks time out.
 - The page needs a pause button for each agent and one stop button. A resume must send back the `pause_id` or `stop_id`.
+
+## A-013: newcomer jobs work
+
+`A-013 | 28 Dec 00:01 IST | READY | section 7 | newcomer jobs commit | python -m pytest tests/core/test_trust.py`
+
+Every fifth job with at most three questions goes to a Writer that has never finished or failed one. This affects attacks that count how often a Writer is chosen: a freshly registered Writer can win that turn. `agent_chosen` has `newcomer_turn` in `data`, so you can count those separately.
+
+Thank you for B-005 and B-006. The published quiz with an unrelated quote is the known limit in section 1, and nothing changes for it.

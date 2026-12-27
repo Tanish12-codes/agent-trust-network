@@ -107,3 +107,7 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **AI assistant used for:** writing pause, stop and resume with tests, and measuring them live.
 - **Measured:** 8 stops against a separate agent process in the middle of its work. The agent reported halting 449 to 749 ms after the stop, and nothing was accepted after any stop. The work was a mock wait, not a real LLM call.
 - **AI decision to check:** this was built before newcomer jobs, because the owner's cut order never cuts stop.
+
+## Step 4b: newcomer jobs (28 Dec)
+
+- **AI assistant used for:** writing the rule that every fifth small job goes to a new Writer first, with tests.

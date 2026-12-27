@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # Raise this number whenever the tables below change.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     writer          TEXT,
     checker         TEXT,
     writer_attempts INTEGER NOT NULL DEFAULT 0,
+    newcomer_turn   INTEGER NOT NULL DEFAULT 0,
     facts_message   TEXT,
     quiz_message    TEXT,
     verification    TEXT,
