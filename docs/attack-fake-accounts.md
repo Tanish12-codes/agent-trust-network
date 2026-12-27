@@ -28,6 +28,6 @@ The result is `BLOCKED` only if unapproved fakes give no trust and the Writer st
 ## What still gets through
 
 - **Three fooled approvals are enough.** Each approved fake Researcher adds up to 15, and a test confirms that three take a Writer to 45. The operator is the root of trust.
-- **Silent fakes can delay a newcomer job.** Every fifth small job is offered to newcomers first. A fake that ignores its offer loses nothing, and the job then goes to another newcomer. With 5 silent fakes and a 1-second offer limit, 3 offers ran out before a trusted Writer got the job. At the normal 10 seconds, 20 fakes could delay one job by up to 200 seconds. That last figure is calculated, not measured. It is reported in handoff B-013.
+- **Silent fakes can delay a newcomer job.** Every fifth small job is offered to newcomers first. A fake that ignores its offer loses nothing, and the job then goes to another newcomer. With 5 silent fakes and a 1-second offer limit, 3 offers ran out before a trusted Writer got the job. At the normal 10 seconds, 20 fakes could delay one job by up to 200 seconds. That last figure is calculated, not measured. It is reported in handoff B-013. The project owner has approved the fix: a newcomer that ignores or declines its offer ends the newcomer turn. It is not built yet.
 
 After the attack, the fake accounts stay in the list as offline.
