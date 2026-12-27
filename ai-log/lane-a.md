@@ -134,3 +134,8 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **Known limit:** neither the code nor the LLM reliably catches a misleading question with a real quote.
 - **Stop with real calls:** in 8 tries, the answer came back before the agent's next poll, and the network refused it every time. Cancelling in the middle of a call is tested only with a fake provider.
 - **AI got wrong:** the first version of that measurement stopped the network before the agent had started working, so it proved nothing. It was corrected and run again.
+
+## Trust formula confirmed for Lane B (28 Dec)
+
+- **Owner decided:** the trust formula in section 7 of the contract is confirmed, and Lane B may build and run the fake accounts attack.
+- **AI assistant used for:** passing this confirmation to the Lane B session.
