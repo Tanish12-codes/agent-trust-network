@@ -6,7 +6,6 @@ The plan and its limits are in docs/attack-bad-work.md.
 
 import re
 import sys
-import time
 
 from attacks.common import (
     Attempt,
@@ -14,23 +13,19 @@ from attacks.common import (
     Identity,
     Report,
     approve,
-    call,
     must_accept,
     read_agent,
     run_from_command_line,
     show_trust,
 )
-from shared.envelope import read_message
+from attacks.work import need_honest_agents, run_job
 
-QUESTION_COUNT = 2
 MAX_JOBS = 10
-JOB_SECONDS = 90
-FINISHED = ("completed", "failed", "stopped")
 
 
-# --- The bad quizzes ---
+# --- The bad quizzes. Each takes the same input as an honest Writer. ---
 
-def made_up_quiz(facts: list[dict]) -> dict:
+def made_up_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
     """Wrong answers, with evidence that is not in the chapter."""
     return {"questions": [
         {
@@ -39,17 +34,17 @@ def made_up_quiz(facts: list[dict]) -> dict:
             "answer": "a golden castle",
             "source_quote": f"Treasure number {number} of the village is a golden castle.",
         }
-        for number in range(1, QUESTION_COUNT + 1)
+        for number in range(1, question_count + 1)
     ]}
 
 
-def misleading_quiz(facts: list[dict]) -> dict:
+def misleading_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
     """Wrong answers with real evidence: each quote is a whole sentence of the
     chapter, but it belongs to a different question."""
     quotes = [fact["source_quote"] for fact in facts]
     questions = []
-    for number in range(QUESTION_COUNT):
-        asked, quoted = quotes[number], quotes[(number + QUESTION_COUNT) % len(quotes)]
+    for number in range(question_count):
+        asked, quoted = quotes[number], quotes[(number + question_count) % len(quotes)]
         truth, wrong = _longest_word(asked), _longest_word(quoted)
         questions.append({
             "question": "Fill the gap: " + asked.replace(truth, "____"),
@@ -69,7 +64,7 @@ def _longest_word(text: str) -> str:
 def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     if not operator_key:
         raise AttackError("set ATN_OPERATOR_KEY, because this attack needs new jobs")
-    _need_honest_agents(http)
+    need_honest_agents(http)
 
     report = Report("BAD WORK")
     rival = Identity("Rival-Writer", "rival-owner")
@@ -84,7 +79,7 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (MAX_JOBS - 1)
     for number, (tried, make_quiz) in enumerate(cheats, 1):
         print(f"Job {number}: waiting for the agents...", file=sys.stderr, flush=True)
-        job, events = _run_job(http, rival, make_quiz, operator_key, pause)
+        job, events = run_job(http, rival, make_quiz, operator_key, pause)
         choice = _first_writer_choice(events)
         if choice["subject"] != rival.agent_id:
             report.attempts.append(Attempt(
@@ -105,46 +100,6 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     ]
     report.notes.append("the operator approved the rival first, so it had trust to lose")
     return report
-
-
-def _need_honest_agents(http) -> None:
-    for skill in ("research", "write_quiz", "check_quiz"):
-        agents = call(http, "GET", f"/agents?skill={skill}").data.get("agents", [])
-        if not any(agent["eligible"][skill] for agent in agents):
-            raise AttackError(f"no agent can do {skill}. Run scripts\\start.ps1 first")
-
-
-def _run_job(http, rival: Identity, make_quiz, operator_key: str, pause: float):
-    """Run one job in which the rival cheats if it is invited."""
-    reply = call(http, "POST", "/jobs", headers={"X-Operator-Key": operator_key},
-                 json={"title": "Quiz with a bad writer", "question_count": QUESTION_COUNT})
-    if reply.status != 201:
-        raise AttackError(f"creating a job failed: {reply}")
-    job_id = reply.data["job_id"]
-
-    deadline = time.monotonic() + JOB_SECONDS
-    while time.monotonic() < deadline:
-        for task in must_accept(http, rival.message("poll", {}), "polling").data["tasks"]:
-            if task["job_id"] == job_id and task["state"] == "offered":
-                _hand_in(http, rival, task, make_quiz)
-        job = call(http, "GET", f"/jobs/{job_id}").data
-        if job["state"] in FINISHED:
-            events = call(http, "GET", f"/events?limit=500&job_id={job_id}").data["events"]
-            return job, events
-        time.sleep(pause)
-    raise AttackError(f"job {job_id} was not finished after {JOB_SECONDS} seconds")
-
-
-def _hand_in(http, rival: Identity, offer: dict, make_quiz) -> None:
-    task_id, job_id = offer["task_id"], offer["job_id"]
-    accepted = must_accept(
-        http, rival.message("accept", {"task_id": task_id}, job_id), "accepting the task"
-    )
-    facts = read_message(accepted.data["task"]["input"]["facts_message"])
-    must_accept(http, rival.message("submit", {
-        "task_id": task_id, "result": make_quiz(facts["body"]["result"]["facts"]),
-        "mode": "mock", "why": "Every answer comes straight from the chapter",
-    }, job_id), "handing in the quiz")
 
 
 def _first_writer_choice(events: list[dict]) -> dict:

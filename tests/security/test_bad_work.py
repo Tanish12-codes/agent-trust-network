@@ -16,7 +16,7 @@ FACTS = find_facts(CHAPTER)
 
 def test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz():
     """Otherwise the network might refuse it for a different reason."""
-    result = verify_quiz(CHAPTER, made_up_quiz(FACTS))
+    result = verify_quiz(CHAPTER, made_up_quiz(CHAPTER, FACTS, 2))
     assert result["score"] == 0.0
     assert {r for check in result["checks"] for r in check["reasons"]} == {
         "quote_not_a_chapter_sentence"
@@ -24,7 +24,7 @@ def test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz():
 
 
 def test_misleading_answers_really_are_wrong():
-    for question in misleading_quiz(FACTS)["questions"]:
+    for question in misleading_quiz(CHAPTER, FACTS, 2)["questions"]:
         sentence = question["question"].removeprefix("Fill the gap: ")
         assert sentence.replace("____", question["answer"]) not in CHAPTER
         assert any(

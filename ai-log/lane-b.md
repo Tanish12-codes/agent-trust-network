@@ -61,3 +61,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner's design, used here:** a rival Writer returns wrong answers with made-up quotes.
 - **AI added:** a first attempt with real quotes that do not answer the question. It gets through, and the result is reported as GOT THROUGH.
 - **AI got wrong:** the first `README.md` was already out of date when pushed, because Lane A's job step landed at the same time. Fixed here.
+
+## Impersonation attack: trust earned from a job
+
+- **Changed:** the victim now finishes a real job before the attack, so the owner's earlier limit on claims about earned trust is met. The job code moved to `attacks/work.py`, which the bad work attack shares.

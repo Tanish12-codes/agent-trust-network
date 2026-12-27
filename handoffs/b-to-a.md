@@ -69,3 +69,9 @@ It uses the same `venv` folder as Lane A, `.agent-trust-network\venv`, creates `
 
 - **Made-up quotes:** blocked every time. A rival approved at 50 trust stopped being chosen after 5 jobs.
 - **Real quotes that do not answer the question:** published, and the rival gained 5 trust. This is the known limit in section 1, so it is not a bug. The Checker raised a concern for each question, as designed.
+
+## B-007: impersonation is finished
+
+`B-007 | 28 Dec 00:01 IST | READY | sections 3, 6 and 7 | same commit as this entry | scripts\attack.ps1 impersonation, with the network running`
+
+The victim finished a real job and had 55 trust before and after all six attempts.

@@ -20,6 +20,7 @@ from attacks.common import (
     send,
     show_trust,
 )
+from attacks.work import earn_trust, find_missing_skill
 
 # What the attack must not change. "online" is left out because it changes by
 # itself when the victim is quiet for a few seconds.
@@ -29,8 +30,9 @@ PROTECTED = (
 )
 
 
-def attack(http, operator_key: str | None = None) -> Report:
-    """Run every attempt. With the operator key, the victim is trusted first."""
+def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
+    """Run every attempt. The victim first gets as much trust as it can: from
+    the operator if there is a key, and from a real job if agents are running."""
     report = Report("IMPERSONATION")
     victim = Identity("Victim-Writer", "victim-owner")
     attacker = Identity("Attacker", "attacker-owner")
@@ -39,6 +41,8 @@ def attack(http, operator_key: str | None = None) -> Report:
 
     if operator_key:
         approve(http, victim.agent_id, "write_quiz", operator_key)
+        if find_missing_skill(http) is None:
+            earn_trust(http, victim, operator_key, pause)
 
     # Control: a real message must work, or refusing everything looks safe.
     captured = victim.message("poll", {})
@@ -74,11 +78,9 @@ def attack(http, operator_key: str | None = None) -> Report:
         "the script ran the victim itself and kept a copy of its message, in"
         " place of someone listening on the connection"
     )
-    report.notes.append(
-        "the operator gave the victim its trust, it was not earned from jobs"
-        if operator_key else
-        "the victim had only its starting trust, so there was little to steal"
-    )
+    history = victim_before.get("trust_history", [])
+    earned = sum(entry["change"] for entry in history if entry["job_id"])
+    report.notes.append(f"the victim had earned {earned} of its trust from a real job")
     return report
 
 
