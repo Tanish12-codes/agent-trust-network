@@ -40,8 +40,11 @@ def victim(http):
 
 
 def test_whole_attack_is_blocked(http):
-    report = attack(http)
+    report = attack(http, "test-operator-key")
     assert len(report.attempts) == 6
+    # The victim has trust to steal, and still has it afterwards.
+    assert report.reputation[0].count("write_quiz 50 (0 failures)") == 2
+    assert report.reputation[1].count("write_quiz 0 (0 failures)") == 2
     assert [a.tried for a in report.attempts if a.got_through] == []
     assert report.harm == []
     assert "RESULT: BLOCKED" in str(report)

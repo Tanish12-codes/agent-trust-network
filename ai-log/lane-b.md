@@ -50,3 +50,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Used for:** writing the scripts that install, start and stop the network and run an attack, plus `.env.example` and a first `README.md`.
 - **Design choice by AI:** first trusted agents are approved by the ID made from their key, not by name, because anyone can register any name.
 - **AI got wrong:** its first Ctrl+C test reported that the script did not stop. The test itself was blocking Ctrl+C. With that fixed, all processes stop.
+
+## Impersonation attack: a victim with trust
+
+- **Changed:** the operator now approves the victim first, so it holds 50 trust that could be stolen. Before, the attack compared 0 with 0, which proved little. This is still not trust earned from jobs, and the output says so.

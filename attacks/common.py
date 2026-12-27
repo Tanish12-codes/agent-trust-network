@@ -8,9 +8,11 @@ from urllib.parse import urlsplit
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from dotenv import load_dotenv
 
 from shared.envelope import make_envelope, read_message, sign_message
 from shared.identity import agent_id_for, public_key_text
+from shared.paths import data_dir
 
 DEFAULT_URL = "http://127.0.0.1:8100"
 
@@ -110,6 +112,17 @@ def read_agent(http, agent_id: str) -> dict:
     return reply.data
 
 
+def approve(http, agent_id: str, skill: str, operator_key: str) -> None:
+    """Do what the operator does for a first trusted agent: set its trust to 50."""
+    reply = call(
+        http, "POST", f"/agents/{agent_id}/approve",
+        headers={"X-Operator-Key": operator_key},
+        json={"skill": skill, "reason": "Setting up a trusted agent before an attack"},
+    )
+    if reply.status != 200:
+        raise AttackError(f"approving {agent_id} failed: {reply}")
+
+
 def show_trust(agent: dict) -> str:
     """Write trust and failures per skill, such as "write_quiz 5 (0 failures)"."""
     return ", ".join(
@@ -157,8 +170,10 @@ class Report:
 def run_from_command_line(attack) -> None:
     """Run one attack on the local network and print its report.
 
+    The operator key sets up the victim. The attacker never uses it.
     Exit code: 0 blocked, 1 got through, 2 no result.
     """
+    load_dotenv(data_dir() / ".env")
     url = os.environ.get("ATN_URL", DEFAULT_URL)
     if urlsplit(url).hostname not in ("127.0.0.1", "localhost"):
         print("STOPPED: attacks run only against this computer.", file=sys.stderr)
@@ -166,7 +181,7 @@ def run_from_command_line(attack) -> None:
     try:
         # trust_env=False ignores proxy settings, so nothing leaves this computer.
         with httpx.Client(base_url=url, timeout=10, trust_env=False) as http:
-            report = attack(http)
+            report = attack(http, os.environ.get("ATN_OPERATOR_KEY"))
     except AttackError as error:
         print(f"NO RESULT: {error}", file=sys.stderr)
         raise SystemExit(2) from None

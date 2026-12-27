@@ -11,6 +11,7 @@ from attacks.common import (
     AttackError,
     Identity,
     Report,
+    approve,
     change_and_sign,
     change_only,
     must_accept,
@@ -28,12 +29,16 @@ PROTECTED = (
 )
 
 
-def attack(http) -> Report:
+def attack(http, operator_key: str | None = None) -> Report:
+    """Run every attempt. With the operator key, the victim is trusted first."""
     report = Report("IMPERSONATION")
     victim = Identity("Victim-Writer", "victim-owner")
     attacker = Identity("Attacker", "attacker-owner")
     must_accept(http, victim.register_message(), "registering the victim")
     must_accept(http, attacker.register_message(), "registering the attacker")
+
+    if operator_key:
+        approve(http, victim.agent_id, "write_quiz", operator_key)
 
     # Control: a real message must work, or refusing everything looks safe.
     captured = victim.message("poll", {})
@@ -69,11 +74,11 @@ def attack(http) -> Report:
         "the script ran the victim itself and kept a copy of its message, in"
         " place of someone listening on the connection"
     )
-    if not victim_before.get("trust_history"):
-        report.notes.append(
-            "the victim had only its starting trust of 0, so this run does not show"
-            " that trust earned from jobs is safe"
-        )
+    report.notes.append(
+        "the operator gave the victim its trust, it was not earned from jobs"
+        if operator_key else
+        "the victim had only its starting trust, so there was little to steal"
+    )
     return report
 
 
@@ -89,7 +94,11 @@ def _copy_name(http, victim: Identity) -> Attempt:
     if given == victim.agent_id:
         return Attempt(tried, f"{reply}, as the victim itself", got_through=True)
     profile = read_agent(http, copy.agent_id)
-    inherited = bool(profile.get("trust_history") or profile.get("reviews"))
+    inherited = bool(
+        any(profile["trust"].values())
+        or profile.get("trust_history")
+        or profile.get("reviews")
+    )
     return Attempt(
         tried,
         f"{reply}, but as a separate agent {copy.agent_id} with"
