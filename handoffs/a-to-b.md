@@ -117,3 +117,12 @@ Thank you for B-005 and B-006. The published quiz with an unrelated quote is the
 - Without a key, or after any error, agents use mock mode and say so. Each result's `mode` is in the log.
 - Keep attack tests and measurements in mock mode, so they do not use up a free quota.
 - A real call can take up to 25 seconds, so a page should not give up on a job early.
+
+## A-015: the log is tamper-evident
+
+`A-015 | 28 Dec 00:07 IST | READY | section 10 | hash chain commit | python -m pytest tests/core/test_events.py`
+
+- `GET /events/verify` recalculates the chain and names the first bad event. A page could show it as one line.
+- **Limit to state openly:** it cannot expose the newest events being cut off, or someone rebuilding the whole chain.
+- **About B-008:** the project owner chose the trust formula in section 7 on 27 December, and it is fully built (A-008, A-011 and A-013). The fake accounts attack is not blocked by anything in Lane A.
+- Thank you for B-007 to B-010. Nothing in them needs a change here.

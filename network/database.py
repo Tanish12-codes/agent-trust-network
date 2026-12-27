@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # Raise this number whenever the tables below change.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -94,15 +94,17 @@ CREATE TABLE IF NOT EXISTS used_nonces (
     PRIMARY KEY (sender, nonce)
 );
 CREATE TABLE IF NOT EXISTS events (
-    seq     INTEGER PRIMARY KEY AUTOINCREMENT,
-    time_ms INTEGER NOT NULL,
-    type    TEXT NOT NULL,
-    actor   TEXT,
-    subject TEXT,
-    job_id  TEXT,
-    what    TEXT NOT NULL,
-    why     TEXT NOT NULL,
-    data    TEXT NOT NULL
+    seq       INTEGER PRIMARY KEY,
+    time_ms   INTEGER NOT NULL,
+    type      TEXT NOT NULL,
+    actor     TEXT,
+    subject   TEXT,
+    job_id    TEXT,
+    what      TEXT NOT NULL,
+    why       TEXT NOT NULL,
+    data      TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    hash      TEXT NOT NULL
 );
 """
 
