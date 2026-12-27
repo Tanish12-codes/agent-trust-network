@@ -48,9 +48,10 @@ class Team:
         return agent.answer("submit", task, result=result, mode="mock", why="Test")
 
     def write(self, quiz):
-        """Invite the first available Writer and have it submit this quiz."""
+        """Invite the team's first available Writer and have it submit this quiz."""
         [task] = self.researcher.tasks()
-        writer = self.writers[task["input"]["candidates"][0]["agent_id"]]
+        found = [agent["agent_id"] for agent in task["input"]["candidates"]]
+        writer = next(self.writers[one] for one in found if one in self.writers)
         self.researcher.answer("invite", task, recipient=writer.agent_id, reason="Ok")
         return writer, self.finish(writer, quiz)
 

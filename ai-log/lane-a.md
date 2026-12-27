@@ -100,3 +100,4 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 
 - **AI assistant used for:** writing the partner limits and reviews, with tests.
 - **Limit of the evidence:** the test with 20 fake partners puts finished jobs straight into the database. Lane B still has to measure this through the public API.
+- **AI got wrong:** one new test sometimes failed, because it assumed which Writer would be listed first. The test run after merging caught it before the push.
