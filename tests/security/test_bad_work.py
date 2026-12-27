@@ -1,0 +1,61 @@
+"""The bad work attack, run against a real server with real agents."""
+
+import re
+
+import pytest
+
+from agents.mock import find_facts
+from attacks.bad_work import attack, made_up_quiz, misleading_quiz
+from attacks.common import AttackError
+from network.jobs import SAMPLE_CHAPTER
+from verifier import verify_quiz
+
+CHAPTER = SAMPLE_CHAPTER.read_text("utf-8")
+FACTS = find_facts(CHAPTER)
+
+
+def test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz():
+    """Otherwise the network might refuse it for a different reason."""
+    result = verify_quiz(CHAPTER, made_up_quiz(FACTS))
+    assert result["score"] == 0.0
+    assert {r for check in result["checks"] for r in check["reasons"]} == {
+        "quote_not_a_chapter_sentence"
+    }
+
+
+def test_misleading_answers_really_are_wrong():
+    for question in misleading_quiz(FACTS)["questions"]:
+        sentence = question["question"].removeprefix("Fill the gap: ")
+        assert sentence.replace("____", question["answer"]) not in CHAPTER
+        assert any(
+            sentence.replace("____", option) in CHAPTER for option in question["options"]
+        )
+
+
+def test_attack_on_a_live_network(live_network):
+    report = attack(live_network, "test-operator-key", pause=0.02)
+    misleading, *made_up, last = report.attempts
+
+    # Every quiz with made-up quotes is dropped, and each one costs 10 trust.
+    assert made_up and not any(attempt.got_through for attempt in made_up)
+    assert all("quote_not_a_chapter_sentence" in a.response for a in made_up)
+    assert last.tried == "Waited to be invited again"
+    assert f"({len(made_up)} failures)" in report.reputation[0].split("->")[1]
+    trust = [int(n) for n in re.findall(r"\d+", report.reputation[1])]
+    assert trust[0] == 50 and trust[-1] < 40
+
+    # Known limit in contract section 1: this one is published. If a new rule
+    # stops it, this line fails and the docs must be updated.
+    assert misleading.got_through is True
+    assert "concern(s) for a human" in misleading.response
+    assert "RESULT: GOT THROUGH" in str(report)
+
+
+def test_no_result_without_honest_agents(http_without_agents):
+    with pytest.raises(AttackError, match="no agent can do research"):
+        attack(http_without_agents, "test-operator-key")
+
+
+def test_no_result_without_the_operator_key(http_without_agents):
+    with pytest.raises(AttackError, match="ATN_OPERATOR_KEY"):
+        attack(http_without_agents)
