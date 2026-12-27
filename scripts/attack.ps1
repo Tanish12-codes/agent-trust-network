@@ -2,7 +2,7 @@
 #   scripts\attack.ps1 impersonation
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("impersonation")]
+    [ValidateSet("impersonation", "bad_work")]
     [string]$Name
 )
 . "$PSScriptRoot\setup.ps1"

@@ -31,8 +31,8 @@ class Identity:
         self.public_key = public_key_text(self.key)
         self.agent_id = agent_id_for(self.public_key)
 
-    def message(self, action: str, body: dict) -> dict:
-        return make_envelope(self.key, action, body)
+    def message(self, action: str, body: dict, job_id: str | None = None) -> dict:
+        return make_envelope(self.key, action, body, job_id=job_id)
 
     def register_message(self) -> dict:
         return self.message("register", {

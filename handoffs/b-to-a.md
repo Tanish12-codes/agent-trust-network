@@ -57,8 +57,15 @@ All five forged or replayed messages are refused with the codes in section 11. A
 
 ## B-005: start script and .env.example
 
-`B-005 | 28 Dec 00:15 IST | READY | section 2 | same commit as this entry | powershell -ExecutionPolicy Bypass -File scripts\start.ps1`
+`B-005 | 27 Dec 23:54 IST | READY | section 2 | same commit as this entry | powershell -ExecutionPolicy Bypass -File scripts\start.ps1`
 
 It uses the same `venv` folder as Lane A, `.agent-trust-network\venv`, creates `.env` if it is missing, starts the server and four agents, and approves Researcher-1 and Checker-1. To test in a separate place, set `ATN_DATA_DIR`, `ATN_PORT` and `ATN_URL` first.
 
 **Needed next for the bad work attack:** the `write` and `check` steps, and trust changes from jobs.
+
+## B-006: bad work attack result
+
+`B-006 | 27 Dec 23:59 IST | READY | sections 1, 6 and 7 | same commit as this entry | scripts\attack.ps1 bad_work, with the network running`
+
+- **Made-up quotes:** blocked every time. A rival approved at 50 trust stopped being chosen after 5 jobs.
+- **Real quotes that do not answer the question:** published, and the rival gained 5 trust. This is the known limit in section 1, so it is not a bug. The Checker raised a concern for each question, as designed.

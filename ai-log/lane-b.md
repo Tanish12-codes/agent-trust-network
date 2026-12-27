@@ -54,3 +54,10 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 ## Impersonation attack: a victim with trust
 
 - **Changed:** the operator now approves the victim first, so it holds 50 trust that could be stolen. Before, the attack compared 0 with 0, which proved little. This is still not trust earned from jobs, and the output says so.
+
+## Step 6: bad work attack
+
+- **Used for:** writing the attack, its document, and a test network with a real server and four real agents.
+- **Owner's design, used here:** a rival Writer returns wrong answers with made-up quotes.
+- **AI added:** a first attempt with real quotes that do not answer the question. It gets through, and the result is reported as GOT THROUGH.
+- **AI got wrong:** the first `README.md` was already out of date when pushed, because Lane A's job step landed at the same time. Fixed here.
