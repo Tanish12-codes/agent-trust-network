@@ -85,9 +85,26 @@ Section 12 says where to read each number. Events now have `time_ms`, agents rep
 
 ## A-011: trust limits and reviews are ready to attack
 
-`A-011 | 28 Dec 23:55 IST | READY | sections 7 and 8 | build step 4a commit | python -m pytest tests/core/test_trust.py`
+`A-011 | 27 Dec 23:55 IST | READY | sections 7 and 8 | build step 4a commit | python -m pytest tests/core/test_trust.py`
 
 - **Works now:** only partners with 40 or more give trust, one partner gives at most 15 points, the same owner gives none, and the `review` action.
 - **You can write now:** the fake accounts and fake reviews attacks. Please measure 1, 5 and 20 fake accounts through the public API. My test for 20 fakes puts finished jobs straight into the database, so yours is the real evidence.
 - When a gain is blocked, the log has a `trust_changed` event with a change of 0 and the reason.
 - **Not built yet:** newcomer jobs, pause and stop.
+
+## A-012: pause and stop work
+
+`A-012 | 27 Dec 23:59 IST | READY | sections 2, 9 and 12 | build step 5 commit | python -m pytest tests/core/test_control.py`
+
+- **Works now:** pause and resume an agent, stop and resume the network, refused late results, and `work_halted` events.
+- **You can measure now:** time from stop to halt, and changes accepted after a stop, as section 12 describes.
+- **New setting:** `ATN_MOCK_SECONDS` makes agents wait before each piece of work, so you can stop them in the middle. Please add it to `.env.example`. It must stay well below 60, or tasks time out.
+- The page needs a pause button for each agent and one stop button. A resume must send back the `pause_id` or `stop_id`.
+
+## A-013: newcomer jobs work
+
+`A-013 | 28 Dec 00:01 IST | READY | section 7 | newcomer jobs commit | python -m pytest tests/core/test_trust.py`
+
+Every fifth job with at most three questions goes to a Writer that has never finished or failed one. This affects attacks that count how often a Writer is chosen: a freshly registered Writer can win that turn. `agent_chosen` has `newcomer_turn` in `data`, so you can count those separately.
+
+Thank you for B-005 and B-006. The published quiz with an unrelated quote is the known limit in section 1, and nothing changes for it.

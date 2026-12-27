@@ -6,7 +6,7 @@ The order of the checks is fixed by CONTRACT.md, section 3.
 import sqlite3
 import time
 
-from network import jobs, registry, results, reviews
+from network import control, jobs, registry, results, reviews
 from network.config import Settings
 from network.database import reading, transaction
 from network.errors import ApiError
@@ -82,15 +82,23 @@ def _use_nonce(settings: Settings, message: dict) -> None:
 
 def _act(db, settings: Settings, message: dict, envelope: dict) -> dict:
     action, sender = message["action"], message["sender"]
+    if action != "poll":
+        # Checked in the same transaction as the action itself, so a stop can
+        # never slip in between the check and the change.
+        control.require_running(db)
+        agent = registry.find_agent(db, sender)
+        if agent and agent["status"] == "paused":
+            raise ApiError("agent_paused", "The operator has paused this agent")
     if action == "register":
         agent = registry.register(db, sender, message["body"])
         return {"agent": registry.public_view(agent, settings.online_seconds)}
     if action == "poll":
         registry.mark_seen(db, sender)
+        jobs.note_halted(db, message)
         agent = registry.find_agent(db, sender)
         return {
             "agent_status": agent["status"],
-            "network_status": "running",  # Stopping arrives in build step 5.
+            "network_status": "running" if control.find_stop_id(db) is None else "stopped",
             "trust": agent["trust"],
             "tasks": jobs.open_tasks(db, settings, sender),
         }

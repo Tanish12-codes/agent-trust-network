@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # Raise this number whenever the tables below change.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS agents (
     skills        TEXT NOT NULL,
     permissions   TEXT NOT NULL,
     status        TEXT NOT NULL DEFAULT 'active',
+    pause_id      INTEGER,
     registered_at INTEGER NOT NULL,
     last_seen     INTEGER
 );
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     writer          TEXT,
     checker         TEXT,
     writer_attempts INTEGER NOT NULL DEFAULT 0,
+    newcomer_turn   INTEGER NOT NULL DEFAULT 0,
     facts_message   TEXT,
     quiz_message    TEXT,
     verification    TEXT,
@@ -55,7 +57,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     attempt     INTEGER NOT NULL,
     expires_at  INTEGER NOT NULL,
     invitation  TEXT,
-    result_hash TEXT
+    result_hash TEXT,
+    halted      INTEGER NOT NULL DEFAULT 0
 );
 -- The database itself refuses a second open task for the same job.
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_task
@@ -78,6 +81,12 @@ CREATE TABLE IF NOT EXISTS reviews (
     time     INTEGER NOT NULL,
     PRIMARY KEY (job_id, reviewer, subject)
 );
+-- Always exactly one row. stop_id is empty while the network is running.
+CREATE TABLE IF NOT EXISTS network_state (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    stop_id  INTEGER
+);
+INSERT OR IGNORE INTO network_state (only_row) VALUES (1);
 CREATE TABLE IF NOT EXISTS used_nonces (
     sender  TEXT NOT NULL,
     nonce   TEXT NOT NULL,

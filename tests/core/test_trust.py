@@ -118,3 +118,55 @@ def test_reviews_without_a_shared_finished_job_are_refused(team, join):
 def test_badly_formed_reviews_are_refused(team, changes):
     writer = finish(team)
     assert code(review(team, team.researcher, writer, **changes)) == "malformed"
+
+
+@pytest.fixture
+def skip_to_newcomer_turn(settings, new_job):
+    """Use up job numbers until the next small job is the fifth one."""
+    def skip():
+        with transaction(settings.database) as db:
+            made = db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        for _ in range((4 - made) % 5):
+            new_job()
+        new_job(question_count=4)  # Too big to count.
+        with transaction(settings.database) as db:
+            db.execute("UPDATE tasks SET state = 'cancelled' WHERE state = 'offered'")
+            db.execute("UPDATE jobs SET state = 'failed' WHERE state = 'researching'")
+    return skip
+
+
+def candidates(team):
+    [task] = team.researcher.tasks()
+    found = task["input"]["candidates"]
+    return task["input"]["newcomer_turn"], [agent["agent_id"] for agent in found]
+
+
+def test_every_fifth_small_job_goes_to_a_newcomer(
+    team, join, new_job, skip_to_newcomer_turn
+):
+    veteran = finish(team)
+    newcomer = join("Newcomer")
+    team.writers[newcomer.agent_id] = newcomer
+    skip_to_newcomer_turn()
+    team.start(new_job)
+    assert candidates(team) == (True, [newcomer.agent_id])
+
+    # A bad newcomer loses its turn, and the job goes back to the best Writer.
+    team.write({"questions": []})
+    assert candidates(team) == (False, [veteran.agent_id])
+    team.write(GOOD_QUIZ)
+    team.check(PASS)
+    assert team.job()["state"] == "completed"
+
+    team.start(new_job)  # The sixth small job is an ordinary one.
+    turn, found = candidates(team)
+    assert turn is False and set(found) == {veteran.agent_id, newcomer.agent_id}
+
+
+def test_without_a_newcomer_the_best_writer_gets_the_job(
+    team, new_job, skip_to_newcomer_turn
+):
+    veteran = finish(team)
+    skip_to_newcomer_turn()
+    team.start(new_job)
+    assert candidates(team) == (True, [veteran.agent_id])
