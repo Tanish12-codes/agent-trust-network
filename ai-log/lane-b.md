@@ -1,0 +1,35 @@
+# AI log: Lane B
+
+An AI assistant writes code and tests from the project owner's instructions. This log is updated as each decision or correction happens, not at the end.
+
+## Design set by the project owner
+
+- Attacks use only the public HTTP API, with no database access or special server mode, and run only on `localhost`.
+- Each attack prints what was attempted, the network's response, reputation before and after, and the result, all from real server responses.
+- An attack that gets through is reported. Tests and attacks are never weakened to get a pass.
+- The fake reviews attack has two versions: reviews with no job behind them, then fake accounts giving each other jobs.
+- The bad work attack is a rival Writer that returns wrong answers with made-up quotes.
+- Everything must run on Windows in mock mode with no API key.
+- If time runs short, keep all three attacks and simplify the web page first.
+
+## Step 1: verifier
+
+- **Used for:** writing `verifier/` and its tests from contract v0.
+- **AI got wrong:** it said the test tools were ready after checking only their version numbers. The first run failed because the installed `pytest-asyncio` 0.26.0 does not work with pytest 9.2.0. Tests now run with that plugin switched off.
+- **Owner changed:** the AI proposed building the verifier first and the cheat tests after a pause. The owner had both done together, still as two commits.
+- **Owner corrected:** the AI's log left out the owner's designs and corrections. The owner asked for them to be recorded as they happen.
+- **Owner's idea:** check whether a very short quote or a repeated question could cheat the v0 rules. Tests confirmed that both can.
+- **Used for:** finding more cheats that beat the v0 rules, and drafting request B-001.
+- **AI got wrong:** it first proposed a minimum and maximum quote length. While writing the tests it found that trimming a real quote still beat that, so B-001 asks for one whole sentence instead.
+- **Still open:** a real sentence that does not answer the question passes every rule in B-001.
+
+## Step 2: attack plans while waiting for contract v1
+
+- **Used for:** drafting `docs/attack-impersonation.md`.
+- **Owner's rule:** the plan names no endpoints or message formats, because contract v1 is not agreed yet.
+
+## Step 3: verifier for contract v1
+
+- **Owner decided:** start the contract v1 work now, while v1 was on `lane-a` but not yet merged to `main`. Later the owner put the verifier first, because the three-agent job needs it.
+- **Used for:** updating the verifier to the v1 rules in request B-001.
+- **Test changes:** the old good quotes were only parts of sentences, so they were replaced with whole sentences to match v1. Seven expected-failure markers were removed because v1 stops those cheats. The eighth stays as a known limit.
