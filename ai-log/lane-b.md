@@ -33,3 +33,14 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner decided:** start the contract v1 work now, while v1 was on `lane-a` but not yet merged to `main`. Later the owner put the verifier first, because the three-agent job needs it.
 - **Used for:** updating the verifier to the v1 rules in request B-001.
 - **Test changes:** the old good quotes were only parts of sentences, so they were replaced with whole sentences to match v1. Seven expected-failure markers were removed because v1 stops those cheats. The eighth stays as a known limit.
+
+## Step 4: impersonation attack
+
+- **Used for:** writing the impersonation attack, its shared helpers and its tests.
+- **Check on the attack itself:** it is also run against a server with no defences, where it must report GOT THROUGH.
+- **Owner approved:** contract v1.1.
+- **Owner changed:** the exact text sent is now signed, so the attack and its tests were moved to the new message format.
+- **Owner's limit:** do not claim that the victim's earned trust is protected until jobs work. The attack prints this as a note.
+- **Owner's limit:** do not start the fake accounts attack until the new trust formula is confirmed.
+- **AI got wrong:** a stray quote in the attack's note text stopped the script and its tests from loading. The next test run caught it.
+- **Owner changed:** the AI no longer waits for approval before each commit, push or update of `main`. It commits after tests pass, and the owner reviews on GitHub.

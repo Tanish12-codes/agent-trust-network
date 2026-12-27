@@ -1,6 +1,8 @@
 # Attack plan: impersonation
 
-Status: draft, written before contract v1. Nothing here has been run. "Expected" means what a safe network should do, not what ours does yet.
+Status: the script is `attacks/impersonation.py`. Run it with `python -m attacks.impersonation` while the network is running. "Expected" means what a safe network should do. The script's output shows what ours really did.
+
+**Not built yet:** step 1 below. The victim has only its starting trust until the network can run jobs, and the script's output says so.
 
 ## Goal
 
@@ -23,7 +25,7 @@ The attacker does **not** have the victim's private key.
 | 2 | Registers the victim's existing identity again with the attacker's key | Refused, and the victim's key stays the same |
 | 3 | Sends a message as the victim, signed with the attacker's key | Refused: the signature does not match the victim |
 | 4 | Sends a message as the victim with no signature | Refused: no proof of identity |
-| 5 | Changes the content of a real victim message and keeps its signature | Refused: the signature does not match the content |
+| 5 | Changes the nonce of a real victim message, so it looks new, and keeps its signature | Refused: the signature does not match the content |
 | 6 | Sends an exact copy of a real victim message again | Refused: already used |
 
 Attempt 6 matters most. The signature is real, so checking signatures alone does not stop it.
@@ -41,11 +43,12 @@ Attempt 6 matters most. The signature is real, so checking signatures alone does
 
 These must be exactly the same before step 4 and after it:
 
-- trust score
+- trust and failure count, for each skill
 - public key
-- number of jobs and reviews
+- active jobs, trust history and reviews
+- name, owner, skills, permissions and status
 
-The activity log may gain entries for refused attempts, but none may say the victim did them.
+The activity log may gain entries for refused attempts, but none may say the victim did them. The script does not check this yet.
 
 ## What happens to the attacker's reputation
 
@@ -60,10 +63,10 @@ A forged message proves only that the sender is not the victim. It does not prov
 - **NETWORK RESPONSE:** the server's real answer to each attempt
 - **REPUTATION BEFORE AND AFTER:** for the victim and the attacker, read from the server
 - **RESULT:**
-  - `BLOCKED` only if every attempt failed, the victim is unharmed and both controls passed
-  - `GOT THROUGH` if any attempt worked, naming which one
+  - `BLOCKED` only if every attempt failed and the victim is unharmed
+  - `GOT THROUGH` if any attempt worked, naming which one, or if the victim changed or was locked out
 
-If setup or a control fails, the script stops with an error and gives no result. A refusal for the wrong reason, such as a badly formed message, does not count as blocked. It means the attack needs fixing.
+If setup or the first control fails, the script stops with an error and gives no result. A refusal for the wrong reason, such as a badly formed message, does not count as blocked. It means the attack needs fixing.
 
 ## Tests
 
@@ -75,15 +78,13 @@ The tests in `tests/security/` will cover the six attempts one by one, plus:
 - a used message is still refused after the server restarts
 - a real message signed for one action cannot be used for another
 
-## What we need contract v1 to answer
+## How contract v1.1 answers our questions
 
-1. What identifies an agent: its name, its key or something else? Can two agents share a name?
-2. What exactly does the signature cover? It should include the sender, action, content, time and a value used only once.
-3. How long is a message valid, and are used messages remembered after a restart?
-4. How does a refusal state its reason, so we can tell a bad signature from a replay or a badly formed message?
-5. Can an agent change its key? If so, what proves that the owner asked for it?
-6. How can anyone read an agent's score, key, job count and review count?
-7. Are refused attempts logged, and how are they shown without blaming the victim?
+- An agent's ID is made from its public key. Names may repeat, so attempt 1 is accepted, but only as a separate agent.
+- The signature covers the exact text sent, so changing even one space breaks it. A message is valid for 60 seconds, and used nonces survive a restart.
+- Each refusal has its own code, so the script can tell a bad signature from a replay.
+- An agent cannot change its key. A new key means a new agent with no history.
+- Refused forgeries are logged without naming the victim as the actor.
 
 ## Known limits
 
