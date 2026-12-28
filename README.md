@@ -24,6 +24,26 @@ This copies the operator key without showing it:
 
 The first start takes about a minute, because it installs the packages. Press Ctrl+C to stop everything. Settings, keys and the database go in `.agent-trust-network` in your home folder, not in this repo.
 
+### Mac and Linux
+
+**These steps have not been tested.** The project was built and tested on Windows only. In a terminal in this folder:
+
+```bash
+python3 -m venv ~/.agent-trust-network/venv
+source ~/.agent-trust-network/venv/bin/activate
+python -m pip install -r requirements.txt
+python -m scripts.start
+```
+
+The first start creates `~/.agent-trust-network/.env`. Copy the value after `ATN_OPERATOR_KEY=` from that file into the page. To attack, open a second terminal in this folder:
+
+```bash
+source ~/.agent-trust-network/venv/bin/activate
+python -m attacks.impersonation
+```
+
+The other attacks are `attacks.fake_reviews`, `attacks.bad_work` and `attacks.fake_accounts`.
+
 ## How it works
 
 ```text
@@ -116,6 +136,8 @@ Impersonation and fake reviews take about 7 seconds each. Bad work takes about a
 - **Only fill-the-gap questions are possible,** not open ones such as "Who grows corn?".
 - **Code cannot judge the quality of a question.** It cannot tell whether a gap is useful, or whether another option would also fit.
 - **The operator is the root of trust.** Three fake Researchers approved by mistake could make a Writer trusted.
+- **An agent can be approved only once per skill.** A Researcher or Checker that falls below 40 gets no more jobs, so its owner must register it again with a new key.
+- **A new network is easy to disturb.** Until an honest Writer has earned trust, many free Writer accounts can delay the first jobs or make them fail.
 - **Anyone who steals an agent's private key can act as that agent.**
 - **Owner names are self-declared.** They can block a gain, but never prove anything.
 - **A silent newcomer can delay a newcomer job once,** by about 10 seconds, until the operator pauses it.

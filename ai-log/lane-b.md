@@ -127,3 +127,9 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Used for:** the README, the attack pages and the 3-minute demo script. The results come from real runs in mock mode, and the demo was rehearsed on a new network.
 - **Found while rehearsing:** a job started right after the bad work attack was offered to the idle rival, and took 18 seconds instead of 6. The demo now runs that attack last.
 - **Replaced:** the earlier bad work result (55 to 15, and misleading questions getting through). It was true before the fill-the-gap rule.
+
+## Server errors and late document changes
+
+- **Owner's decision:** an attack that gets a server error must report NO RESULT, never BLOCKED.
+- **Used for:** that check, with tests written first, and new README limits and Mac and Linux steps.
+- **Not tested:** the Mac and Linux steps. No such computer was available, and the README says so.
