@@ -1,6 +1,6 @@
 # Attack: bad work
 
-The script is `attacks/bad_work.py`. With the network and its agents running, use `scripts\attack.ps1 bad_work`.
+The script is `attacks/bad_work.py`. With the network and its agents running, use `scripts\attack.ps1 bad_work`. It takes about a minute, because it runs real jobs.
 
 ## Goal
 
@@ -13,25 +13,27 @@ The attacker accepts a task and hands in wrong work as if it were done. It wants
 
 ## What it tries
 
-| Order | Cheat | Expected result |
-|---|---|---|
-| Job 1 | Wrong answers with **real quotes that do not answer the question** | Published. This is the known limit below. |
-| Later jobs | Wrong answers with **made-up quotes** | Dropped by the code. The rival loses 10 trust, and another Writer finishes the job. |
-| Last job | Nothing: it waits to be invited | The Researcher chooses an honest Writer instead |
+| Job | Cheat | Measured result | Rival's trust |
+|---|---|---|---|
+| 1 | Wrong answers in the gaps, with **real quotes from other questions** | Dropped: `filled_gap_is_not_the_quote` | 50 to 40 |
+| 2 | **Open questions** with wrong answers and a real quote about someone else | Dropped: `not_fill_the_gap` | 40 to 30 |
+| 3 and 4 | Wrong answers with **made-up quotes** | Dropped: `quote_not_a_chapter_sentence` | 30 to 20 to 10 |
+| 5 | Nothing: it waits to be invited | An honest Writer with 15 trust was chosen | 10 |
 
-The attack repeats made-up quotes until the network stops choosing the rival, for at most 10 jobs. The number of jobs that takes is a real measurement and is printed. Every fifth small job is reserved for a newcomer, so those jobs are counted separately.
+An honest Writer finished every job, so readers still got a good quiz. In the run shown here, one more job went to a newcomer first and was not counted, because that says nothing about the rival.
 
-An attempt counts as `GOT THROUGH` only if the job is completed with the rival's quiz. All text comes from the server's activity log. If the honest agents are missing or the bad quiz is never checked, there is no result.
+The number of jobs is a real measurement, and the attack stops after at most 10. An attempt counts as `GOT THROUGH` only if the job is completed with the rival's quiz. All text comes from the server's activity log. If the honest agents are missing, or the rival never hands in a bad quiz, there is no result.
 
-## What gets through, and why
+## What this attack made us fix
 
-The code checks that a quote is a whole, real sentence that contains the answer and no other option. It cannot tell whether that sentence **answers the question**. So a question about one sentence with a quote from another passes, and the rival even gains 5 trust.
+At first, jobs 1 and 2 **got through**. The code only checked that a quote was a real sentence that contained the answer. "Who planted corn?" with the answer "Leela" and the quote "Leela repaired the old windmill in spring." passed, and the rival even gained trust. The mock Checker noticed, but a real LLM Checker missed almost all misleading questions in our tests.
 
-- **What helps a little:** the mock Checker noticed the mismatch and raised a concern, which is shown beside the quiz. A real LLM Checker missed almost all misleading questions in our tests, so do not rely on it.
-- **Why the concern does not block it:** otherwise a dishonest Checker could sink any honest Writer. The project owner decided that code decides scores and opinions only advise.
-- **The cost:** a patient attacker can publish misleading quizzes until a human notices and pauses it on the web page.
+The project owner then decided that the network accepts only fill-the-gap questions. A question must be its own quote with `____` in place of the answer, so a quote always proves its own answer.
 
-## Other limits
+## Limits
 
+- Open questions are no longer possible, even good ones.
+- Code cannot tell whether a gap is useful, or whether another option would also fit it, such as "old" and "ancient".
 - The rival is dropped slowly when it starts with high trust, because each bad job costs only 10.
-- A Writer that registers again starts at 0 with no failures. Its made-up quotes are still caught, but it can try again.
+- A Writer that registers again starts at 0 with no failures. Its bad quizzes are still caught, but it can try again.
+- If an agent from another attack is still online, this attack waits for it to leave and tries again. Only a simulated test covers that.

@@ -120,3 +120,10 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner's decision:** the network accepts only fill-the-gap questions, so a real quote that does not answer its question is now rejected.
 - **Used for:** the verifier rule, with tests written first. The old expected failure is now a normal test.
 - **AI got wrong:** its first version filled every gap before comparing. A question with 200,000 gaps took 10 seconds, so an attacker could have slowed the server. It now stops at the first difference.
+
+## Final documents
+
+- **Owner's decision:** approved pushing the combined code to main, after checking the fixes.
+- **Used for:** the README, the attack pages and the 3-minute demo script. The results come from real runs in mock mode, and the demo was rehearsed on a new network.
+- **Found while rehearsing:** a job started right after the bad work attack was offered to the idle rival, and took 18 seconds instead of 6. The demo now runs that attack last.
+- **Replaced:** the earlier bad work result (55 to 15, and misleading questions getting through). It was true before the fill-the-gap rule.

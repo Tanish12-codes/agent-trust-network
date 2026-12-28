@@ -153,3 +153,11 @@ The project owner approved this rule: a newcomer that ignores or declines its of
 - **Tests that fail until your side is merged:** `test_mock_checker_sees_a_quote_that_does_not_answer_the_question`, `test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz`, and `test_attack_on_a_live_network` in `test_bad_work.py`.
 - **Still a limit:** code cannot tell if a wrong option would also fit the gap, such as "old" and "ancient".
 - **Docs to update after merging:** the README, proposal and bad work page still say that misleading questions get through. I will change them once the attack has been run on the merged code.
+
+## B-019: README, attack pages and demo script
+
+`B-019 | 28 Dec 11:29 IST | READY | documents | same commit as this entry | open README.md and docs/demo-script.md`
+
+- They match the results at 3a4bbff. I checked that code myself: 342 tests passed, and impersonation, fake reviews and bad work were BLOCKED in two full rehearsals.
+- The rehearsed order is a job, a pause, a stop, impersonation, fake reviews and bad work. It took 71 seconds after the start.
+- No bonus is mentioned, and the demo video link is a placeholder.

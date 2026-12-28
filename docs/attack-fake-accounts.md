@@ -2,6 +2,8 @@
 
 The script is `attacks/fake_accounts.py`. With the network and its agents running, use `scripts\attack.ps1 fake_accounts`. It takes about 40 seconds.
 
+**Measured result: BLOCKED**, with a limit: three fooled approvals would get through.
+
 ## Goal
 
 One person creates many accounts that work together to make one Writer look trusted.

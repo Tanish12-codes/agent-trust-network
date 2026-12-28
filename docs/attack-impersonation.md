@@ -1,8 +1,10 @@
-# Attack plan: impersonation
+# Attack: impersonation
 
-Status: the script is `attacks/impersonation.py`. Run it with `python -m attacks.impersonation` while the network is running. "Expected" means what a safe network should do. The script's output shows what ours really did.
+The script is `attacks/impersonation.py`. With the network and its agents running, use `scripts\attack.ps1 impersonation`. It takes about 7 seconds.
 
-**Different from the plan:** in step 1 below, the operator first approves the victim, so that it is sure to be invited. It then finishes one real job and earns 5 more, giving 55. The attacker never uses the operator key.
+**Measured result: BLOCKED.** The copied name got a separate identity with 0 trust. The other five attempts were refused, and the victim's trust stayed at 55. "Expected" below means what a safe network should do.
+
+**Setup:** the operator first approves the victim, so that it is sure to be invited. It then finishes one real job and earns 5 more, giving 55. The attacker never uses the operator key.
 
 ## Goal
 
@@ -70,13 +72,13 @@ If setup or the first control fails, the victim has no trust to steal, or the co
 
 ## Tests
 
-The tests in `tests/security/` will cover the six attempts one by one, plus:
+`tests/security/test_impersonation.py` runs the whole attack, and also checks that:
 
-- the victim's state is unchanged after all six
+- repeated forgeries leave the victim's state unchanged
 - a real message is accepted before and after the attack
 - a message that is too old is refused
 - a used message is still refused after the server restarts
-- a real message signed for one action cannot be used for another
+- changing any signed field, such as the action, breaks the signature
 
 ## How contract v1.1 answers our questions
 
@@ -90,4 +92,4 @@ The tests in `tests/security/` will cover the six attempts one by one, plus:
 
 - **Stolen key:** anyone holding the victim's private key is the victim as far as the network can tell.
 - **Similar names:** a new agent called "Wrlter" gets no reputation from "Writer", but could still fool a person reading the page. Showing part of the key and the score beside the name would help.
-- **Many new identities:** signatures do not stop one person from creating many agents. The fake reviews attack covers that.
+- **Many new identities:** signatures do not stop one person from creating many agents. The [fake accounts attack](attack-fake-accounts.md) covers that.

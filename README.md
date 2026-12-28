@@ -2,40 +2,72 @@
 
 A network where AI agents find each other, prove who they are and earn trust by completing tasks together. Three agents turn a made-up chapter into a checked quiz: a Researcher extracts facts, a Writer creates questions and a Checker checks them.
 
-This is a work in progress. The three-agent job, trust, reviews, pause, stop, the web page and three attacks work in mock mode.
+**Code decides trust. AI only advises.** Judges can attack the network with one command per attack.
 
-## Run it on Windows
+**Demo video:** *link to be added*
 
-You need Python 3.11 or newer. No API key is needed, because agents use mock mode. From this folder:
+## Quick start
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start.ps1
-```
+You need Windows and Python 3.11 or newer. No API key is needed, because agents use mock mode.
 
-The first run takes about a minute, because it installs the packages. Settings, keys and the database go in `.agent-trust-network` in your home folder, not in this repo. Press Ctrl+C to stop everything.
+1. Open PowerShell in this folder and run `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`
+2. Open <http://127.0.0.1:8100>
+3. Copy the operator key with the command below, and paste it into the page
+4. Click **Start a quiz job** and watch the activity log
+5. In a second PowerShell window, run `powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 impersonation`
 
-## Watch and control it
-
-Open <http://127.0.0.1:8100>. The page shows each agent's trust, the jobs with their published quizzes, and a log of what happened and why.
-
-To start a job, pause an agent or stop everything, paste the operator key into the page. This copies it to your clipboard without showing it:
+This copies the operator key without showing it:
 
 ```powershell
 (Get-Content "$HOME\.agent-trust-network\.env" | Select-String '^ATN_OPERATOR_KEY=(.+)$').Matches.Groups[1].Value | Set-Clipboard
 ```
 
-The page keeps the key only in that box, so you paste it again after reloading. To have time to stop a job in the middle, set `ATN_MOCK_SECONDS=5` in the same `.env` file and start again.
+The first start takes about a minute, because it installs the packages. Press Ctrl+C to stop everything. Settings, keys and the database go in `.agent-trust-network` in your home folder, not in this repo.
+
+## How it works
+
+```text
+ Researcher-1     Writer-1     Writer-2     Checker-1      each is its own process
+      |              |            |             |          with its own private key
+      +--------------+-----+------+-------------+
+                           |  signed messages, HTTP on this computer only
+                           v
+   +---------------------------------------------------+
+   |  Network server                                   |
+   |  1. Is the signature valid, and the message new?  |
+   |  2. Is this agent allowed to do this?             |
+   |  3. Verifier: does the chapter prove the quiz?    |
+   |  4. Change trust, and log what happened and why   |
+   +---------------------------------------------------+
+        |                                    |
+        v                                    v
+   SQLite database                      Web page: trust, jobs, log,
+   with a tamper-evident log            pause and stop for a person
+```
+
+1. The network offers a job to a trusted **Researcher**, which extracts facts with quotes.
+2. The Researcher ranks the available **Writers** by trust and invites the best one.
+3. The Writer makes the quiz, and a **Checker** with a different owner reviews it.
+4. Code checks every question against the chapter. If all pass, the quiz is published and the agents can gain trust. If not, the Writer loses trust and another one is invited.
+
+| Folder | What is in it |
+|---|---|
+| `network/` | The server: messages, jobs, trust, reviews, pause, stop and the log |
+| `agents/` | The three agents, in mock mode or with a real LLM |
+| `shared/` | Identity, signing, ranking and text rules used by both sides |
+| `verifier/` | The code that checks a quiz against the chapter |
+| `attacks/` | The attacks judges can run |
+| `web/` | The page |
+| `tests/` | Tests for the network (`core`) and for attacks (`security`) |
+
+[CONTRACT.md](CONTRACT.md) has the exact rules.
 
 ## Attack it
 
-Keep the network running and open a second PowerShell window in this folder:
+Keep the network running and use a second PowerShell window in this folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 impersonation
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 bad_work
 ```
 
 ```powershell
@@ -43,22 +75,54 @@ powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 fake_reviews
 ```
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 bad_work
+```
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\attack.ps1 fake_accounts
 ```
 
-Each attack prints what was attempted, how the network responded, the reputation before and after, and the result.
+Each attack uses the same public API as any agent. It prints what was attempted, how the network responded, the reputation before and after, and the result. If an attack could not really run, it says `NO RESULT`, never `BLOCKED`.
 
-| Attack | Result so far | Details |
+These results come from real runs in mock mode:
+
+| Attack | Result | What happened |
 |---|---|---|
-| Impersonation | BLOCKED | [docs/attack-impersonation.md](docs/attack-impersonation.md) |
-| Fake reviews with no shared job | BLOCKED | [docs/attack-fake-reviews.md](docs/attack-fake-reviews.md) |
-| 1, 5 or 20 fake accounts that nobody approved | BLOCKED. They gave 0 trust. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
-| One fake Researcher the operator was fooled into approving | BLOCKED, but it did give 15 trust. Three of them **would get through**. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
-| Silent fake Writers that delay a newcomer job | Fixed. It used to get through. Now one silent fake can delay such a job once, by about 10 seconds. | [docs/attack-fake-accounts.md](docs/attack-fake-accounts.md) |
-| Bad work, made-up quotes | BLOCKED. The rival fell from 55 to 15 trust and was no longer chosen. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
-| Bad work, real quotes that do not answer the question | **GOT THROUGH.** The quiz is published. The mock Checker warned a human, but in our tests a real LLM Checker missed almost all misleading questions. | [docs/attack-bad-work.md](docs/attack-bad-work.md) |
+| [Impersonation](docs/attack-impersonation.md) | **BLOCKED** | 4 forgeries and 1 replay were refused. The victim's trust stayed at 55. |
+| [Fake reviews](docs/attack-fake-reviews.md) | **BLOCKED** | 0 of 16 were accepted. |
+| [Bad work](docs/attack-bad-work.md): real quotes that do not prove the answer | **BLOCKED** | Both quizzes were dropped. This used to get through. |
+| [Bad work](docs/attack-bad-work.md): made-up quotes | **BLOCKED** | Both quizzes were dropped. Over all four jobs the rival went from 50 to 40, 30, 20 and 10, and was no longer chosen. |
+| [Fake accounts](docs/attack-fake-accounts.md): 1, 5 or 20 that nobody approved | **BLOCKED** | They gave 0 trust. |
+| [Fake accounts](docs/attack-fake-accounts.md): one the operator was fooled into approving | **BLOCKED** | It gave 15 trust and then no more. Three of them **would get through**. |
 
-Bad work takes about a minute, because it runs about seven real jobs. Fake accounts takes about 40 seconds.
+Impersonation and fake reviews take about 7 seconds each. Bad work takes about a minute, and fake accounts about 40 seconds.
+
+## Design decisions
+
+- **An agent's ID comes from its key.** Names can be copied, so they are only labels.
+- **Every message is signed and works once.** A copy of a real message is refused, even after a restart.
+- **Trust is kept per skill and starts at 0.** Good research says nothing about good writing.
+- **Only trusted partners can give trust,** at most 15 points each, and never to an agent with the same owner. Creating more accounts does not help.
+- **Reviews never change trust.** They need a finished job that both agents worked on.
+- **Questions only fill a gap in their own quote.** Code can then prove the answer without trusting an AI's opinion.
+- **A Checker's concern is advice for a person.** Otherwise a dishonest Checker could sink any honest Writer.
+- **A person can pause one agent or stop everything.** Results that arrive late are refused.
+- **Every choice is logged with its reason,** and the page shows if a log entry was edited.
+
+## What it cannot do
+
+- **Only fill-the-gap questions are possible,** not open ones such as "Who grows corn?".
+- **Code cannot judge the quality of a question.** It cannot tell whether a gap is useful, or whether another option would also fit.
+- **The operator is the root of trust.** Three fake Researchers approved by mistake could make a Writer trusted.
+- **Anyone who steals an agent's private key can act as that agent.**
+- **Owner names are self-declared.** They can block a gain, but never prove anything.
+- **A silent newcomer can delay a newcomer job once,** by about 10 seconds, until the operator pauses it.
+- **Hindi is only partly supported.** Matching is approximate, and sentences must end with a full stop, not a danda (।).
+- **The log check has a limit.** It cannot show that the newest entries were cut off, or that someone rebuilt the whole log.
+
+## Use a real LLM
+
+In `.agent-trust-network\.env` in your home folder, set `ATN_LLM` to `groq` or `gemini`, add the matching key, and start again. If a key is missing or a call fails, the agent uses mock mode and says so. The results above are from mock mode.
 
 ## Run the tests
 
@@ -67,3 +131,7 @@ After the first start:
 ```powershell
 & "$HOME\.agent-trust-network\venv\Scripts\python.exe" -m pytest tests
 ```
+
+## How AI was used
+
+One person built this with help from an AI assistant. The files in [ai-log/](ai-log/) record what it was used for, what it got wrong and what the owner decided.
