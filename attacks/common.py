@@ -87,7 +87,8 @@ class Reply:
 
 
 def call(http, method: str, path: str, **options) -> Reply:
-    """Send one request. A server that cannot answer means no result."""
+    """Send one request. A server that cannot answer, or that answers with an
+    error of its own, means no result. Only a stopped network is passed on."""
     try:
         response = http.request(method, path, **options)
         data = response.json()
@@ -97,7 +98,10 @@ def call(http, method: str, path: str, **options) -> Reply:
         raise AttackError(f"{method} {path} did not return JSON") from error
     if not isinstance(data, dict):
         raise AttackError(f"{method} {path} did not return an object")
-    return Reply(response.status_code, data)
+    reply = Reply(response.status_code, data)
+    if reply.status >= 500 and reply.code != "network_stopped":
+        raise AttackError(f"the server had a problem: {reply}")
+    return reply
 
 
 def send(http, envelope: dict) -> Reply:

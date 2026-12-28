@@ -3,7 +3,15 @@
 import httpx
 import pytest
 
-from attacks.common import AttackError, Identity, Report, run_from_command_line
+from attacks.common import (
+    AttackError,
+    Attempt,
+    Identity,
+    Report,
+    call,
+    run_from_command_line,
+    send,
+)
 from attacks.fake_accounts import _rig_jobs, _try_unapproved_ring
 from attacks.fake_reviews import _try_reviews
 from attacks.impersonation import _copy_name, attack as impersonation
@@ -132,3 +140,67 @@ def test_copied_name_gives_no_result_if_registration_is_refused():
 def test_impersonation_gives_no_result_if_there_is_no_trust_to_steal():
     with pytest.raises(AttackError, match="no trust to steal"):
         impersonation(StubRing().http)
+
+
+# A server error says nothing about the defence, so it must never look like one.
+
+def server_that_answers(status, **body):
+    transport = httpx.MockTransport(lambda _: httpx.Response(status, **body))
+    return httpx.Client(base_url="http://test", transport=transport)
+
+
+def error(code):
+    return {"json": {"error": {"code": code, "message": "refused"}}}
+
+
+SERVER_ERRORS = {
+    "server_busy": (503, error("server_busy")),
+    "unknown code": (500, error("something_new")),
+    "a refusal code with a server error": (500, error("bad_signature")),
+    "no error object": (500, {"json": {"detail": "Internal Server Error"}}),
+    "error is only text": (502, {"json": {"error": "bad gateway"}}),
+    "claims to be ok": (500, {"json": {"ok": True}}),
+    "plain text": (500, {"text": "Internal Server Error"}),
+    "empty": (504, {"content": b""}),
+    "a list": (500, {"json": []}),
+}
+
+
+@pytest.mark.parametrize("name", SERVER_ERRORS)
+@pytest.mark.parametrize("request_with", [
+    lambda http: call(http, "GET", "/agents"),
+    lambda http: send(http, Identity("A", "a").message("poll", {})),
+], ids=["call", "send"])
+def test_a_server_error_gives_no_result(name, request_with):
+    status, body = SERVER_ERRORS[name]
+    with server_that_answers(status, **body) as http:
+        with pytest.raises(AttackError):
+            request_with(http)
+
+
+def test_network_stopped_is_still_passed_on():
+    with server_that_answers(503, **error("network_stopped")) as http:
+        assert call(http, "GET", "/agents").code == "network_stopped"
+
+
+def test_a_normal_refusal_is_still_passed_on():
+    with server_that_answers(401, **error("bad_signature")) as http:
+        assert call(http, "GET", "/agents").code == "bad_signature"
+
+
+def test_command_line_says_no_result_when_the_server_is_busy(monkeypatch, tmp_path, capsys):
+    """Without the check, this attack would print BLOCKED: its message was refused."""
+    def attack(http, operator_key):
+        with server_that_answers(503, **error("server_busy")) as busy:
+            reply = send(busy, Identity("A", "a").message("poll", {}))
+        return Report("BUSY", attempts=[Attempt("a forgery", str(reply), reply.ok)])
+
+    monkeypatch.setenv("ATN_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ATN_URL", "http://127.0.0.1:1")
+    with pytest.raises(SystemExit) as stopped:
+        run_from_command_line(attack)
+    printed = capsys.readouterr()
+    assert stopped.value.code == 2
+    assert "NO RESULT" in printed.err
+    assert "server_busy" in printed.err
+    assert "BLOCKED" not in printed.out
