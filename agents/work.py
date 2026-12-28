@@ -37,22 +37,24 @@ class Worker:
     def __init__(self, llm: LLM | None = None):
         self._llm = llm
 
-    async def find_facts(self, chapter: str) -> tuple[dict, str, str]:
-        note = "Took each sentence as one fact"
+    async def find_facts(self, chapter: str, question_count: int) -> tuple[dict, str, str]:
+        most = question_count * mock.FACTS_PER_QUESTION
+        note = "Took the first sentences that can become questions"
         if self._llm:
             try:
                 answer = await self._llm.ask(
-                    "List the facts in the chapter that would make good quiz questions."
+                    f"List the {most} facts in the chapter that would make the best quiz"
+                    " questions, or fewer if there are not enough."
                     " Copy one whole sentence of the chapter, word for word, as each"
                     " source_quote." + DATA_ONLY, {"chapter": chapter}, FACTS)
-                facts = _good_facts(chapter, answer)
+                facts = _good_facts(chapter, answer)[:most]
                 return {"facts": facts}, "llm", f"Chose {len(facts)} facts from the chapter"
             except LLMUnavailable as problem:
                 note = _fallback(problem)
-        return {"facts": mock.find_facts(chapter)}, "mock", note
+        return {"facts": mock.find_facts(chapter, question_count)}, "mock", note
 
     async def write_quiz(self, chapter, facts, count) -> tuple[dict, str, str]:
-        note = "Made one question from each of the first facts"
+        note = "Hid one word in a sentence for each question"
         if self._llm:
             try:
                 answer = await self._llm.ask(

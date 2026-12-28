@@ -32,7 +32,8 @@ FIELDS = {
 
 def make_envelope(key, action, body, recipient="network", job_id=None) -> dict:
     """Build a new signed message with the current time and a fresh nonce."""
-    return sign_message(key, {
+    # Escaping other alphabets would more than double the size of a Hindi message.
+    return sign_text(key, json.dumps({
         "v": VERSION,
         "sender": agent_id_for(public_key_text(key)),
         "recipient": recipient,
@@ -41,12 +42,15 @@ def make_envelope(key, action, body, recipient="network", job_id=None) -> dict:
         "timestamp": int(time.time()),
         "nonce": secrets.token_hex(16),
         "body": body,
-    })
+    }, ensure_ascii=False))
 
 
 def sign_message(key: Ed25519PrivateKey, message: dict) -> dict:
     """Write the message as JSON text and sign that text."""
-    payload = json.dumps(message)
+    return sign_text(key, json.dumps(message))
+
+
+def sign_text(key: Ed25519PrivateKey, payload: str) -> dict:
     return {
         "payload": payload,
         "signature": encode_bytes(key.sign(signed_bytes(payload))),

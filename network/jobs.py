@@ -18,7 +18,7 @@ from network.errors import ApiError
 from network.events import add_event
 from shared.envelope import read_message
 from shared.ranking import explain, rank
-from shared.text import split_sentences
+from shared.text import gap_answers
 
 SAMPLE_CHAPTER = Path(__file__).resolve().parent.parent / "data" / "chapter.txt"
 ACTIVE_STATES = ("researching", "inviting", "writing", "checking")
@@ -40,8 +40,10 @@ SMALL_JOB = 3
 
 def create_job(db, settings, title: str, question_count: int, chapter: str | None):
     chapter = chapter or SAMPLE_CHAPTER.read_text("utf-8").strip()
-    if not split_sentences(chapter):
-        raise ApiError("malformed", "The chapter has no sentences")
+    possible = len(gap_answers(chapter))
+    if possible < question_count:
+        raise ApiError("malformed", f"The chapter supports only {possible} questions, not"
+                       f" {question_count}. It needs more different sentences or words")
     job_id = f"job_{secrets.token_hex(6)}"
     earlier = db.execute(
         "SELECT COUNT(*) FROM jobs WHERE question_count <= ?", (SMALL_JOB,)

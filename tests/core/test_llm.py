@@ -104,7 +104,7 @@ def test_a_wrong_key_is_not_tried_again():
 
 def test_a_long_wait_falls_back_in_time(monkeypatch):
     monkeypatch.setattr(llm_module, "CALL_SECONDS", 0.05)
-    _, mode, why = run(lambda llm: Worker(llm).find_facts(CHAPTER),
+    _, mode, why = run(lambda llm: Worker(llm).find_facts(CHAPTER, 2),
                        lambda _: httpx.Response(429, headers={"retry-after": "30"}))
     assert mode == "mock" and "no answer" in why
 
@@ -115,14 +115,14 @@ def test_a_slow_answer_falls_back(monkeypatch):
     async def handler(_):
         await asyncio.sleep(5)
 
-    _, mode, why = run(lambda llm: Worker(llm).find_facts(CHAPTER), handler)
+    _, mode, why = run(lambda llm: Worker(llm).find_facts(CHAPTER, 2), handler)
     assert mode == "mock" and "no answer" in why
 
 
 def test_only_facts_with_real_quotes_are_kept():
     facts = [{"fact": "Bees", "source_quote": SENTENCE},
              {"fact": "Made up", "source_quote": "Oru keeps goats."}, "junk"]
-    result, mode, _ = run(lambda llm: Worker(llm).find_facts(CHAPTER),
+    result, mode, _ = run(lambda llm: Worker(llm).find_facts(CHAPTER, 2),
                           lambda _: answer_as("groq", {"facts": facts}))
     assert (mode, result) == ("llm", {"facts": facts[:1]})
 
@@ -166,7 +166,7 @@ def test_cancelling_the_work_cancels_the_running_call():
             raise
 
     async def start_then_cancel(llm):
-        work = asyncio.create_task(Worker(llm).find_facts(CHAPTER))
+        work = asyncio.create_task(Worker(llm).find_facts(CHAPTER, 2))
         await asyncio.sleep(0.05)
         work.cancel()
         with pytest.raises(asyncio.CancelledError):

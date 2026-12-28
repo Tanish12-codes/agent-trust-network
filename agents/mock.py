@@ -1,34 +1,45 @@
 """Made-up answers that need no API key. They follow the chapter, so the whole
 network can be tested and shown without an LLM."""
 
-from shared.text import WORD, split_sentences, words
+from shared.text import WORD, WRONG_OPTIONS, gap_answers, words
 from verifier import verify_quiz
 
+FACTS_PER_QUESTION = 2
 
-def find_facts(chapter: str) -> list[dict]:
-    """Use each sentence as one fact, with itself as the evidence."""
+
+def find_facts(chapter: str, question_count: int | None = None) -> list[dict]:
+    """Use each sentence that can become a question as one fact, with itself as
+    the evidence. Send at most twice as many as the quiz needs."""
+    most = None if question_count is None else question_count * FACTS_PER_QUESTION
     return [
         {"fact": sentence, "source_quote": sentence}
-        for sentence in split_sentences(chapter)
+        for sentence in list(gap_answers(chapter))[:most]
     ]
 
 
 def write_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
-    """Turn facts into fill-the-gap questions. The answer is the longest word,
-    and the wrong options are words from other parts of the chapter."""
+    """Make fill-the-gap questions. The Researcher's facts come first. If there
+    are too few, other sentences of the chapter fill the quiz."""
+    answers = gap_answers(chapter)
+    quoted = [words(fact["source_quote"]) for fact in facts]
+    chosen = sorted(answers, key=lambda sentence: _position(words(sentence), quoted))
     vocabulary = sorted(set(words(chapter)), key=lambda word: (-len(word), word))
     questions = []
-    for fact in facts[:question_count]:
-        quote = fact["source_quote"]
-        answer = max(WORD.findall(quote), key=len)
-        others = [word for word in vocabulary if word not in words(quote)][:3]
+    for sentence in chosen[:question_count]:
+        answer = answers[sentence]
+        others = [word for word in vocabulary if word not in words(sentence)]
         questions.append({
-            "question": "Fill the gap: " + _hide(answer, quote),
-            "options": sorted([answer, *others], key=str.casefold),
+            "question": "Fill the gap: " + _hide(answer, sentence),
+            "options": sorted([answer, *others[:WRONG_OPTIONS]], key=str.casefold),
             "answer": answer,
-            "source_quote": quote,
+            "source_quote": sentence,
         })
     return {"questions": questions}
+
+
+def _position(sentence: tuple, quoted: list[tuple]) -> int:
+    """Where a sentence comes in the facts. Unused sentences come last."""
+    return quoted.index(sentence) if sentence in quoted else len(quoted)
 
 
 def _hide(answer: str, sentence: str) -> str:

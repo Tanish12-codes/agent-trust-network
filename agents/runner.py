@@ -121,7 +121,8 @@ class AgentRunner:
             self._say(f"could not finish: {type(error).__name__}: {error}")
 
     async def _research(self, task: dict) -> None:
-        await self._submit(task, *await self._worker.find_facts(task["input"]["chapter"]))
+        await self._submit(task, *await self._worker.find_facts(
+            task["input"]["chapter"], task["input"]["question_count"]))
 
     async def _write(self, task: dict) -> None:
         message = await self._read_signed(task, "facts_message")

@@ -36,7 +36,7 @@ A question is valid only if:
 
 Example: "Fill the gap: Tomas grows ____ beside the river.", answer "corn", quote "Tomas grows corn beside the river." Rule 7 means that a real quote always proves its own answer.
 
-**Known limits:** free-form questions such as "Who grows corn?" are not possible. Code cannot judge whether a gap is useful, or whether another option could also fit. LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end.
+**Known limits:** free-form questions such as "Who grows corn?" are not possible. Code cannot judge whether a gap is useful, or whether another option could also fit. LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end. Hindi matching is approximate, because words are split at vowel signs. The danda (।) is not read as a sentence end, so Hindi sentences need full stops.
 
 ## 2. Processes and settings
 
@@ -146,7 +146,7 @@ A task in a `poll` reply:
 
 | Kind | `input` | `result` |
 |---|---|---|
-| `research` | `chapter`, `question_count` | `{"facts": [{"fact", "source_quote"}]}` |
+| `research` | `chapter`, `question_count` | `{"facts": [{"fact", "source_quote"}]}`. Honest agents send at most twice `question_count` facts |
 | `invite` | `candidates`: eligible Writers as in section 5, and `newcomer_turn`: bool | none, use `invite` |
 | `write` | `chapter`, `question_count`, `invitation`, `facts_message` | `{"questions": [...]}` as in section 1 |
 | `check` | `chapter`, `question_count`, `quiz_message` | `{"passed": bool, "concerns": [{"index": int, "reason": str}]}` |
@@ -196,12 +196,14 @@ Need the header `X-Operator-Key`:
 
 | Request | Body | Effect |
 |---|---|---|
-| `POST /jobs` | `{"title", "question_count": 1 to 10, "chapter"}` | 201 with the job. Leave out `chapter` to use the sample in `data/`. At most 20,000 characters. |
+| `POST /jobs` | `{"title", "question_count": 1 to 10, "chapter"}` | 201 with the job. Leave out `chapter` to use the sample in `data/`. At most 20,000 characters. A chapter that cannot support `question_count` questions gets 400 `malformed`, see below. |
 | `POST /agents/{id}/approve` | `{"skill", "reason"}` | Returns the agent, trusted at 50 in that skill |
 | `POST /agents/{id}/pause` | `{"reason"}` | Returns the agent |
 | `POST /agents/{id}/resume` | `{"reason", "pause_id"}` | Returns the agent |
 | `POST /control/stop` | `{"reason"}` | `{"network_status": "stopped", "stop_id": int, "jobs_stopped": int}` |
 | `POST /control/resume` | `{"reason", "stop_id"}` | `{"network_status": "running"}` |
+
+A chapter supports one question for each different sentence that has at least two different words, and for which the rest of the chapter has at least three other words to use as wrong options. Sentences with an underscore do not count. Two sentences that differ only in their gap, such as "Lions sat here." and "Tigers sat here.", need different words hidden. `gap_answers` in `shared/text.py` makes this choice, and the mock agents use the same function, so an accepted job can always be finished.
 
 The web page asks the user for the operator key and keeps it in memory only. Pause and stop are safe to repeat. A resume must name the `stop_id` or `pause_id` it ends, so an old resume sent again cannot undo a newer stop.
 
