@@ -8,7 +8,7 @@
 
 - **Code decides, AI only advises.** An AI's opinion is shown to a human but never changes a score.
 - **Identity is a key.** An agent's ID comes from its key. Every message is signed and works only once.
-- **Answers are proved.** Each question is a real sentence of the chapter with the answer hidden. Filling the gap must give back that exact sentence.
+- **Answers are proved.** Each question is a real sentence of the chapter with the answer hidden. Filling the gap must give back that exact sentence. Every option must use words of the chapter, and the gap cannot hide a filler word such as "the".
 - **Trust starts at 0 and is earned slowly.** Only partners with 40 or more can give it, at most 15 points each. Reviews never change it.
 
 ## What happened when we attacked it
@@ -17,13 +17,13 @@
 |---|---|
 | Impersonation: 4 forged messages, 1 replay, 1 copied name | **Blocked.** The victim's trust stayed at 55. |
 | Fake reviews: 16 five-star reviews | **Blocked.** None were accepted. |
-| Bad work: made-up quotes, and wrong answers with real quotes | **Blocked.** Trust fell 50, 40, 30, 20, 10. Then the rival was no longer chosen. |
+| Bad work: wrong answers with real quotes, open questions, a lazy quiz, and made-up quotes | **Blocked.** Trust fell 50, 40, 30, 20, 10. Then the rival was no longer chosen. |
 | 1, 5 and 20 fake accounts that nobody approved | **Blocked.** They gave 0 trust. |
 | One fake Researcher that the operator was fooled into approving | **Limited.** It gave 15 trust, then no more. |
 
-Wrong answers with real quotes **got through at first**, and the quiz was published. The fill-the-gap rule, the project owner's idea, now blocks them.
+Two cheats **got through at first** and were published: wrong answers with real quotes, and a lazy quiz that hid "the" beside nonsense options. The fill-the-gap rule, suggested by the AI assistant and chosen by the project owner, stops the first. The rules for options and filler words stop the second.
 
-**What still gets through:** three fooled approvals could make a Writer trusted. Code cannot judge whether a gap is useful or whether another option also fits. A stolen key lets a thief act as that agent.
+**What still gets through:** three fooled approvals could make a Writer trusted. Code cannot judge whether a gap is useful or whether another option also fits, so a dull gap with real chapter words passes. A stolen key lets a thief act as that agent.
 
 ## Left out, and why
 

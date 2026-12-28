@@ -152,7 +152,7 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 ## Final fixes (28 Dec, after the two lanes ended)
 
 - **Owner found:** the bad work attack printed BLOCKED with no bad quiz handed in when it ran straight after the impersonation attack. It now waits and tries again, or gives no result.
-- **Owner's idea and decision:** accept only fill-the-gap questions, after misleading quizzes had got through. Lane B's session built the rule in the verifier, and this one changed the agents, the attack and the contract.
+- **Suggested by AI, owner's decision:** accept only fill-the-gap questions, after misleading quizzes had got through. Lane B's session built the rule in the verifier, and this one changed the agents, the attack and the contract.
 - **Owner decided:** refuse jobs that a chapter cannot support, and limit how many facts a Researcher sends.
 - **AI got wrong:** its first version of the shorter message format broke a test that sends invalid text on purpose. The code was changed, not the test.
 - **AI got wrong:** two of its examples for chapters that are too small, or just big enough, did not follow the owner's rule. The examples were corrected, not the rule.
@@ -160,3 +160,13 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **Real results:** all four attacks were blocked, one after another on an empty database. Three Groq jobs used the LLM for all 9 results.
 - **Not tested live:** the attack's new wait and retry. In the real run the leftover agent timed out and the rival was asked second, so it was not needed.
 - **Bonus:** the owner chose to name the tamper-evident log, which was the AI assistant's idea.
+
+## Last fixes (28 Dec, after the first final push)
+
+- **Owner reported:** a quiz with the gap "the" and nonsense options was published and earned trust. Three different Hindi words compared as equal. One bad server reply could end an agent, and then the whole network. The owner decided the rules for all three fixes.
+- **Used for:** the fixes and their tests. Each test was written first and seen to fail. A second session wrote the rule that an attack gives no result after a server error.
+- **Changed tests:** 49 verifier and attack tests needed new example options, as the owner predicted. Only the live bad work test needed more, because the attack has a new cheat. The owner was told before it was changed.
+- **AI got wrong:** its first test for handing work in again expected two submits. If the server already has the work, the agent may rightly stop after one. The test now checks the log and the trust score.
+- **Corrected in this log:** the entry above first called the fill-the-gap rule the owner's idea. The owner then said that the AI assistant suggested it and the owner chose it.
+- **Real results:** all four attacks were blocked, one after another on a new network. The rival went from 50 to 10.
+- **Real LLM:** in three Groq jobs, 8 of 9 results came from the LLM. One quiz fell back to mock mode, because none of its questions passed the checks. Five more direct tries all worked, so the instructions were left as they are. The reason for that one failure was not recorded.
