@@ -6,7 +6,7 @@ here, so the same input always gives the same result.
 
 import re
 
-from shared.text import FILLER_WORDS, WORD, split_sentences, words
+from shared.text import FILLER_WORDS, WORD, fold, split_sentences, words
 
 OPTION_COUNT = 4
 FIELDS = {"question", "options", "answer", "source_quote"}
@@ -87,7 +87,7 @@ def _find_gap_problems(text: str, answer: tuple, quote: tuple) -> list[str]:
     Words are compared one by one. Replacing text would let "____s" filled with
     "bean" turn into the word "beans".
     """
-    parts = WORD_OR_GAP.findall(text.removeprefix(START).casefold())
+    parts = WORD_OR_GAP.findall(fold(text.removeprefix(START)))
     if not text.startswith(START) or GAP not in parts:
         return ["not_fill_the_gap"]
 

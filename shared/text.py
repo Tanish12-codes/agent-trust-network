@@ -1,9 +1,17 @@
 """Compare text by its words. See CONTRACT.md, section 1."""
 
 import re
+import sys
+import unicodedata
 
-WORD = re.compile(r"[^\W_]+")
-SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+# Vowel signs and accents (Unicode category M), and the two joiners. They belong
+# to the letter before them, so they can continue a word but never start one.
+MARKS = "".join(
+    char for char in map(chr, range(sys.maxunicode + 1))
+    if unicodedata.category(char).startswith("M")
+) + "\u200c\u200d"
+WORD = re.compile(rf"[^\W_](?:[^\W_]|[{MARKS}])*")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?।])\s+")
 WRONG_OPTIONS = 3
 
 # Words that say nothing about a chapter, so hiding one tests nothing.
@@ -17,9 +25,14 @@ FILLER_WORDS = frozenset("""
 """.split())
 
 
+def fold(text: str) -> str:
+    """Write text in one standard way, so equal words compare as equal."""
+    return unicodedata.normalize("NFC", text.casefold())
+
+
 def words(text: str) -> tuple[str, ...]:
     """Split text into words, ignoring case, spacing and punctuation."""
-    return tuple(WORD.findall(text.casefold()))
+    return tuple(WORD.findall(fold(text)))
 
 
 def split_sentences(chapter: str) -> list[str]:

@@ -22,13 +22,13 @@ Output:
 - `passed` is true only if there is at least one question and every question is valid.
 - Reason codes are lower_snake_case strings, such as `not_fill_the_gap`. Rules 1, 2 and 4 use `unknown_field`, `option_not_from_chapter` and `answer_is_filler`.
 
-All comparisons use a text's **words**: case-fold it, then list its unbroken runs of letters and digits, in order. "Contains" means the words appear next to each other in the same order, so "art" is not in "part".
+All comparisons use a text's **words**: case-fold it, normalise it to Unicode NFC, then list its words in order. A word starts with a letter or digit, and may continue with letters, digits, combining marks (such as Hindi vowel signs) and the joiners U+200C and U+200D. "Contains" means the words appear next to each other in the same order, so "art" is not in "part".
 
 A question is valid only if:
 
 1. It has no fields other than `question`, `options`, `answer` and `source_quote`. The question, answer, quote and all four options each have at least one word.
 2. The four options are all different, the answer equals one of them, and every word of every option is in the chapter.
-3. The quote equals exactly one whole sentence of the chapter. A sentence ends at `.`, `!` or `?` followed by whitespace, or at the end of the text.
+3. The quote equals exactly one whole sentence of the chapter. A sentence ends at `.`, `!`, `?` or `।` (danda) followed by whitespace, or at the end of the text.
 4. The quote contains the answer, and the answer is not made only of filler words, such as "the" (`FILLER_WORDS` in `shared/text.py`).
 5. The quote contains no other option.
 6. Its question text has not appeared earlier in the same quiz. The first copy counts; later copies are invalid.
@@ -36,7 +36,7 @@ A question is valid only if:
 
 Example: "Fill the gap: Tomas grows ____ beside the river.", answer "corn", quote "Tomas grows corn beside the river." Rule 7 means that a real quote always proves its own answer.
 
-**Known limits:** free-form questions such as "Who grows corn?" are not possible. Code cannot judge whether a gap is useful, or whether another option could also fit: a dull gap with real chapter words still passes. LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end. Hindi matching is approximate, because words are split at vowel signs. The danda (।) is not read as a sentence end, so Hindi sentences need full stops.
+**Known limits:** free-form questions such as "Who grows corn?" are not possible. Code cannot judge whether a gap is useful, or whether another option could also fit: a dull gap with real chapter words still passes. LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end. The filler word list is English only.
 
 ## 2. Processes and settings
 
