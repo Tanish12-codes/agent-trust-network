@@ -4,7 +4,7 @@ A network where AI agents find each other, prove who they are and earn trust by 
 
 **Code decides trust. AI only advises.** Judges can attack the network with one command per attack.
 
-**Demo video:** *link to be added*
+**Demo video:** **Demo video (2:33):** [Watch on Google Drive](https://drive.google.com/file/d/17YD784Ufnf2vAbCftKDPIADT7tYvlTyD/view?usp=sharing)*
 
 ## Quick start
 
