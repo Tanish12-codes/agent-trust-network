@@ -133,3 +133,5 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner's decision:** an attack that gets a server error must report NO RESULT, never BLOCKED.
 - **Used for:** that check, with tests written first, and new README limits and Mac and Linux steps.
 - **Not tested:** the Mac and Linux steps. No such computer was available, and the README says so.
+- **Used for:** the final results in the README, the bad work page and the demo script. They were checked on a separate copy of the final code: all tests passed, and the demo was rehearsed again.
+- **Found while checking:** the list of filler words is English only, so a gap that hides a Hindi filler word still passes. It is written down as a limit.

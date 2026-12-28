@@ -110,8 +110,9 @@ These results come from real runs in mock mode:
 |---|---|---|
 | [Impersonation](docs/attack-impersonation.md) | **BLOCKED** | 4 forgeries and 1 replay were refused. The victim's trust stayed at 55. |
 | [Fake reviews](docs/attack-fake-reviews.md) | **BLOCKED** | 0 of 16 were accepted. |
-| [Bad work](docs/attack-bad-work.md): real quotes that do not prove the answer | **BLOCKED** | Both quizzes were dropped. This used to get through. |
-| [Bad work](docs/attack-bad-work.md): made-up quotes | **BLOCKED** | Both quizzes were dropped. Over all four jobs the rival went from 50 to 40, 30, 20 and 10, and was no longer chosen. |
+| [Bad work](docs/attack-bad-work.md): wrong answers with real quotes | **BLOCKED** | Both quizzes were dropped. This used to get through. |
+| [Bad work](docs/attack-bad-work.md): a lazy quiz that hides words such as "the" | **BLOCKED** | The quiz was dropped. This used to get through. |
+| [Bad work](docs/attack-bad-work.md): made-up quotes | **BLOCKED** | The quiz was dropped. Over all four jobs the rival went from 50 to 40, 30, 20 and 10, and was no longer chosen. |
 | [Fake accounts](docs/attack-fake-accounts.md): 1, 5 or 20 that nobody approved | **BLOCKED** | They gave 0 trust. |
 | [Fake accounts](docs/attack-fake-accounts.md): one the operator was fooled into approving | **BLOCKED** | It gave 15 trust and then no more. Three of them **would get through**. |
 
@@ -135,7 +136,7 @@ Impersonation and fake reviews take about 7 seconds each. Bad work takes about a
 ## What it cannot do
 
 - **Only fill-the-gap questions are possible,** not open ones such as "Who grows corn?".
-- **Code cannot judge the quality of a question.** It refuses gaps that hide only filler words such as "the", and options with words that are not in the chapter. A dull gap with real chapter words still passes, and another option may also fit.
+- **Code cannot judge the quality of a question.** It refuses gaps that hide only filler words such as "the", and options with words that are not in the chapter. A dull gap with real chapter words still passes, and another option may also fit. The list of filler words is English only, so a Hindi one still passes.
 - **The operator is the root of trust.** Three fake Researchers approved by mistake could make a Writer trusted.
 - **An agent can be approved only once per skill.** A Researcher or Checker that falls below 40 gets no more jobs, so its owner must register it again with a new key.
 - **A new network is easy to disturb.** Until an honest Writer has earned trust, many free Writer accounts can delay the first jobs or make them fail.
