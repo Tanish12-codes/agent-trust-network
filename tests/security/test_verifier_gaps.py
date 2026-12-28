@@ -1,8 +1,8 @@
-"""Cheats that beat the first verifier rules (contract v0).
+"""Cheats that beat earlier verifier rules.
 
-Contract v1 stops seven of them. The last one still works and is a known limit.
-Its test is a strict expected failure, so if a new rule ever stops it, the test
-fails until the marker is removed. See B-001 in handoffs/b-to-a.md.
+Contract v1 stopped seven of them. The last one, a real quote that does not
+answer the question, is stopped by the fill-the-gap rule. Each cheat follows the
+form as well as it can, and its exact reasons show which rule caught it.
 """
 
 import pytest
@@ -26,47 +26,61 @@ def question(text, answer, quote, others):
 
 
 HONEST = question(
-    "Who repaired the windmill?",
+    "Fill the gap: ____ repaired the old windmill in spring.",
     "Leela",
     "Leela repaired the old windmill in spring.",
     ["Mira", "Tomas", "Oru"],
 )
 
-CORN = "Who planted corn?"  # The true answer is Tomas.
 PEOPLE = ["Tomas", "Leela", "Oru"]
+WHOLE_SENTENCE = (
+    "Mira planted beans in the north field and Tomas planted corn by the river."
+)
+
+
+def about_mira(quote):
+    """Follow the form, so that only the quote or the options are at fault."""
+    return question("Fill the gap: " + quote.replace("Mira", "____"), "Mira", quote, PEOPLE)
+
 
 CHEATS = {
-    "wrong_answer_real_quote": [
-        question(
-            CORN,
-            "Mira",
-            "Mira planted beans in the north field and Tomas planted corn by the river.",
-            PEOPLE,
-        )
-    ],
-    "wrong_answer_trimmed_quote": [
-        question(CORN, "Mira", "Mira planted beans in the north field", PEOPLE)
-    ],
-    "quote_is_only_the_answer": [question(CORN, "Mira", "Mira", PEOPLE)],
-    "blank_question_answer_and_quote": [question("", "", "", PEOPLE)],
-    "quote_is_the_whole_chapter": [question(CORN, "Mira", CHAPTER, PEOPLE)],
-    "answer_is_part_of_a_word": [
-        question(
-            "What was the harvest?",
+    "other_name_in_the_quote": (
+        [about_mira(WHOLE_SENTENCE)], ["other_option_in_quote"]
+    ),
+    "trimmed_quote": (
+        [about_mira("Mira planted beans in the north field")],
+        ["quote_not_a_chapter_sentence"],
+    ),
+    "quote_is_only_the_answer": (
+        [about_mira("Mira")], ["quote_not_a_chapter_sentence"]
+    ),
+    "blank_question_answer_and_quote": (
+        [question("", "", "", PEOPLE)],
+        ["question_blank", "answer_blank", "source_quote_blank", "option_blank",
+         "quote_not_a_chapter_sentence", "answer_not_in_quote", "not_fill_the_gap"],
+    ),
+    "quote_is_the_whole_chapter": (
+        [about_mira(CHAPTER)],
+        ["quote_not_a_chapter_sentence", "other_option_in_quote"],
+    ),
+    "answer_is_part_of_a_word": (
+        [question(
+            "Fill the gap: The harvest was p____ of a village feast.",
             "art",
             "The harvest was part of a village feast.",
             ["music", "sport", "trade"],
-        )
-    ],
-    "same_question_repeated": [HONEST] * 10,
+        )],
+        ["answer_not_in_quote", "filled_gap_is_not_the_quote"],
+    ),
+    "same_question_repeated": ([HONEST] * 10, ["repeated_question"]),
 }
 
-# The quote is a real, whole sentence and names no other option, but it does
-# not answer the question. Code cannot tell.
-KNOWN_LIMIT = question(
-    CORN, "Leela", "Leela repaired the old windmill in spring.",
-    ["Mira", "Tomas", "Oru"],
-)
+# Each quote is a real, whole sentence and names no other option, but it does not
+# answer the question: the true answer is Tomas. This was a known limit.
+UNRELATED_QUOTES = {
+    "Who planted corn?": "not_fill_the_gap",
+    "Fill the gap: ____ planted corn by the river.": "filled_gap_is_not_the_quote",
+}
 
 
 def test_honest_question_passes():
@@ -74,12 +88,19 @@ def test_honest_question_passes():
 
 
 @pytest.mark.parametrize("name", CHEATS)
-def test_cheat_is_rejected(name):
-    assert verify_quiz(CHAPTER, {"questions": CHEATS[name]})["passed"] is False
+def test_cheat_is_rejected_by_its_own_rule(name):
+    questions, reasons = CHEATS[name]
+    result = verify_quiz(CHAPTER, {"questions": questions})
+    assert result["passed"] is False
+    assert result["checks"][-1]["reasons"] == reasons
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="known limit in contract section 1"
-)
-def test_quote_that_does_not_answer_the_question_is_rejected():
-    assert verify_quiz(CHAPTER, {"questions": [KNOWN_LIMIT]})["passed"] is False
+@pytest.mark.parametrize("text", UNRELATED_QUOTES)
+def test_quote_that_does_not_answer_the_question_is_rejected(text):
+    cheat = question(
+        text, "Leela", "Leela repaired the old windmill in spring.",
+        ["Mira", "Tomas", "Oru"],
+    )
+    result = verify_quiz(CHAPTER, {"questions": [cheat]})
+    assert result["passed"] is False
+    assert result["checks"][0]["reasons"] == [UNRELATED_QUOTES[text]]

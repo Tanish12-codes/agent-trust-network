@@ -142,3 +142,14 @@ The project owner approved this rule: a newcomer that ignores or declines its of
 - Also fixed: fakes that were offline, a gain that stopped for another reason than the limit, a refused name copy, a victim with no trust to steal, and a review attempt with no reviewers.
 - An unapproved fake that is only considered for a task now counts as GOT THROUGH.
 - `impersonation` now needs the operator key.
+
+## B-018: the verifier accepts only fill-the-gap questions
+
+`B-018 | 28 Dec 11:01 IST | READY | section 1 | same commit as this entry | python -m pytest tests/security/test_verifier.py tests/security/test_verifier_gaps.py`
+
+- **New reasons:** `not_fill_the_gap`, `answer_visible_in_question` and `filled_gap_is_not_the_quote`. They come after the existing reasons. After `not_fill_the_gap`, the other two are not checked.
+- **For the contract:** the question must start with exactly `Fill the gap: `, with that case and one space. A gap is exactly four underscores. The start itself never counts as showing the answer.
+- **Allowed:** one gap can stand for an answer of several words.
+- **Tests that fail until your side is merged:** `test_mock_checker_sees_a_quote_that_does_not_answer_the_question`, `test_made_up_quotes_are_the_only_thing_wrong_with_the_quiz`, and `test_attack_on_a_live_network` in `test_bad_work.py`.
+- **Still a limit:** code cannot tell if a wrong option would also fit the gap, such as "old" and "ancient".
+- **Docs to update after merging:** the README, proposal and bad work page still say that misleading questions get through. I will change them once the attack has been run on the merged code.

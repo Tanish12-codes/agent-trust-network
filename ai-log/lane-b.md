@@ -114,3 +114,9 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Asked for:** the owner's final plan says an attack must never print BLOCKED if it did not really run. Lane A noticed three such cases.
 - **Used for:** checking those three and finding four more. Tests were written first, and all of them failed on the old code.
 - **AI got wrong:** in its first fix, the check that fakes were still online after a job first brought them back online, so it proved nothing. Now it only looks.
+
+## Fill-the-gap rule
+
+- **Owner's decision:** the network accepts only fill-the-gap questions, so a real quote that does not answer its question is now rejected.
+- **Used for:** the verifier rule, with tests written first. The old expected failure is now a normal test.
+- **AI got wrong:** its first version filled every gap before comparing. A question with 200,000 gaps took 10 seconds, so an attacker could have slowed the server. It now stops at the first difference.

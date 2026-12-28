@@ -1,14 +1,18 @@
-"""Check a quiz against the chapter it was made from.
+"""Check a fill-the-gap quiz against the chapter it was made from.
 
-Implements CONTRACT.md section 1 (v1). There is no network, database or LLM
+Implements CONTRACT.md section 1. There is no network, database or LLM
 here, so the same input always gives the same result.
 """
 
 import re
 
+from shared.text import WORD, split_sentences, words
+
 OPTION_COUNT = 4
-WORD = re.compile(r"[^\W_]+")  # Letters and digits: \w without the underscore.
-SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+START = "Fill the gap: "
+GAP = "____"
+# One word, or a gap of exactly four underscores.
+WORD_OR_GAP = re.compile(rf"{WORD.pattern}|(?<!_){GAP}(?!_)")
 
 
 def verify_quiz(chapter_text: str, quiz: dict) -> dict:
@@ -17,7 +21,9 @@ def verify_quiz(chapter_text: str, quiz: dict) -> dict:
     if not isinstance(questions, list) or not questions:
         return {"passed": False, "score": 0.0, "checks": []}
 
-    sentences = _sentences(chapter_text) if isinstance(chapter_text, str) else None
+    sentences = None
+    if isinstance(chapter_text, str):
+        sentences = {words(sentence) for sentence in split_sentences(chapter_text)}
     already_asked = set()
     checks = []
     for index, question in enumerate(questions):
@@ -43,13 +49,13 @@ def _find_problems(sentences, question, already_asked: set) -> list[str]:
     if problems:
         return problems
 
-    text = _words(question["question"])
-    answer = _words(question["answer"])
-    quote = _words(question["source_quote"])
-    options = [_words(option) for option in question["options"]]
+    text = words(question["question"])
+    answer = words(question["answer"])
+    quote = words(question["source_quote"])
+    options = [words(option) for option in question["options"]]
 
-    for name, words in (("question", text), ("answer", answer), ("source_quote", quote)):
-        if not words:
+    for name, found in (("question", text), ("answer", answer), ("source_quote", quote)):
+        if not found:
             problems.append(f"{name}_blank")
     if not all(options):
         problems.append("option_blank")
@@ -66,7 +72,39 @@ def _find_problems(sentences, question, already_asked: set) -> list[str]:
         problems.append("answer_not_in_quote")
     if any(_contains(quote, option) for option in options if option != answer):
         problems.append("other_option_in_quote")
+    return problems + _find_gap_problems(question["question"], answer, quote)
+
+
+def _find_gap_problems(text: str, answer: tuple, quote: tuple) -> list[str]:
+    """The question must be its own quote, with a gap wherever the answer was.
+
+    Words are compared one by one. Replacing text would let "____s" filled with
+    "bean" turn into the word "beans".
+    """
+    parts = WORD_OR_GAP.findall(text.removeprefix(START).casefold())
+    if not text.startswith(START) or GAP not in parts:
+        return ["not_fill_the_gap"]
+
+    problems = []
+    if _contains(parts, answer):
+        problems.append("answer_visible_in_question")
+    if not _fills_to(parts, answer, quote):
+        problems.append("filled_gap_is_not_the_quote")
     return problems
+
+
+def _fills_to(parts: list, answer: tuple, quote: tuple) -> bool:
+    """True if filling every gap with the answer gives exactly the quote.
+
+    Stops at the first difference, so a huge number of gaps costs nothing.
+    """
+    position = 0
+    for part in parts:
+        expected = answer if part == GAP else (part,)
+        if not expected or quote[position:position + len(expected)] != expected:
+            return False
+        position += len(expected)
+    return position == len(quote)
 
 
 def _find_shape_problems(question) -> list[str]:
@@ -89,20 +127,10 @@ def _find_shape_problems(question) -> list[str]:
     return problems
 
 
-def _words(text: str) -> tuple[str, ...]:
-    """Split text into words, ignoring case, spacing and punctuation."""
-    return tuple(WORD.findall(text.casefold()))
-
-
-def _sentences(chapter: str) -> set[tuple[str, ...]]:
-    """Return each whole sentence of the chapter as words."""
-    return {_words(part) for part in SENTENCE_BREAK.split(chapter)}
-
-
-def _contains(words: tuple, wanted: tuple) -> bool:
+def _contains(parts, wanted: tuple) -> bool:
     """True if the wanted words appear next to each other, in order."""
     size = len(wanted)
     return size > 0 and any(
-        words[start:start + size] == wanted
-        for start in range(len(words) - size + 1)
+        parts[start] == wanted[0] and tuple(parts[start:start + size]) == wanted
+        for start in range(len(parts) - size + 1)
     )

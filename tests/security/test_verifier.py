@@ -1,6 +1,7 @@
 """The verifier follows every rule in CONTRACT.md section 1 (v1)."""
 
 import copy
+import tracemalloc
 
 import pytest
 
@@ -11,7 +12,7 @@ Mira planted beans. Tomas planted corn beside the river! The old_mill
 closed in part."""
 
 GOOD = {
-    "question": "When did Oru build its first windmill?",
+    "question": "Fill the gap: The village of Oru built its first windmill in ____.",
     "options": ["1890", "1912", "1925", "1940"],
     "answer": "1912",
     "source_quote": "The village of Oru built its first windmill in 1912.",
@@ -21,6 +22,11 @@ GOOD = {
 def changed(**fields):
     """Return a copy of the good question with some fields replaced."""
     return {**copy.deepcopy(GOOD), **fields}
+
+
+def gap(quote, answer):
+    """Make the question that follows the form for this quote and answer."""
+    return "Fill the gap: " + quote.replace(answer, "____")
 
 
 def reasons_for(question):
@@ -47,8 +53,17 @@ def test_case_spacing_and_punctuation_are_ignored():
 
 
 def test_score_is_the_share_of_valid_questions():
-    bad = changed(question="Which year?", source_quote="It was built in 1912.")
-    others = [changed(question=f"Question {n}?") for n in (1, 2)]
+    bad = changed(
+        question="Fill the gap: It was built in ____.", source_quote="It was built in 1912."
+    )
+    others = [
+        changed(question=gap(quote, answer), source_quote=quote, answer=answer,
+                options=[answer, "x", "y", "z"])
+        for quote, answer in (
+            ("Mira planted beans.", "beans"),
+            ("Tomas planted corn beside the river!", "corn"),
+        )
+    ]
     result = verify_quiz(CHAPTER, {"questions": [GOOD, bad, *others]})
     assert result["passed"] is False
     assert result["score"] == 0.75
@@ -57,13 +72,19 @@ def test_score_is_the_share_of_valid_questions():
 
 
 def test_made_up_quote_fails():
-    question = changed(source_quote="The king opened a windmill in 1912.")
+    quote = "The king opened a windmill in 1912."
+    question = changed(question=gap(quote, "1912"), source_quote=quote)
     assert reasons_for(question) == ["quote_not_a_chapter_sentence"]
 
 
 def test_answer_missing_from_quote_fails():
-    question = changed(source_quote="Mira planted beans.")
-    assert reasons_for(question) == ["answer_not_in_quote"]
+    question = changed(
+        question="Fill the gap: Mira planted ____.", source_quote="Mira planted beans."
+    )
+    # A gap filled with a missing answer can never give the quote back.
+    assert reasons_for(question) == [
+        "answer_not_in_quote", "filled_gap_is_not_the_quote"
+    ]
 
 
 def test_answer_missing_from_options_fails():
@@ -79,6 +100,7 @@ def test_duplicate_options_fail(copy_of_1912):
 
 def test_options_differing_only_by_case_are_duplicates():
     question = changed(
+        question="Fill the gap: ____ planted beans.",
         options=["Mira", "MIRA", "Tomas", "Oru"],
         answer="Mira",
         source_quote="Mira planted beans.",
@@ -100,12 +122,13 @@ def test_options_differing_only_by_punctuation_are_duplicates():
     ],
 )
 def test_quote_must_be_exactly_one_whole_sentence(quote):
-    question = changed(source_quote=quote)
+    question = changed(question=gap(quote, "1912"), source_quote=quote)
     assert reasons_for(question) == ["quote_not_a_chapter_sentence"]
 
 
 def test_last_sentence_and_underscores_are_read_correctly():
     question = changed(
+        question="Fill the gap: The old ____ closed in part.",
         options=["mill", "barn", "shop", "school"],
         answer="mill",
         source_quote="The old mill closed in part",
@@ -120,11 +143,14 @@ def test_other_option_in_quote_fails():
 
 def test_answer_must_match_whole_words():
     question = changed(
+        question="Fill the gap: The old mill closed in p____.",
         options=["art", "music", "sport", "trade"],
         answer="art",
         source_quote="The old mill closed in part.",
     )
-    assert reasons_for(question) == ["answer_not_in_quote"]
+    assert reasons_for(question) == [
+        "answer_not_in_quote", "filled_gap_is_not_the_quote"
+    ]
 
 
 @pytest.mark.parametrize("blank", ["", "  ", "?!", "_"])
@@ -139,7 +165,7 @@ def test_blank_option_fails():
 
 
 def test_first_copy_of_a_repeated_question_counts():
-    copy_of_good = changed(question="when did ORU build its first windmill")
+    copy_of_good = changed(question="Fill the gap: the village of ORU built its first windmill in ____")
     result = verify_quiz(CHAPTER, {"questions": [GOOD, copy_of_good]})
     assert result["score"] == 0.5
     assert result["checks"][1]["reasons"] == ["repeated_question"]
@@ -154,6 +180,7 @@ def test_every_problem_is_reported():
         "answer_not_in_options",
         "quote_not_a_chapter_sentence",
         "answer_not_in_quote",
+        "filled_gap_is_not_the_quote",
     ]
 
 
@@ -227,3 +254,91 @@ def test_input_is_not_changed():
     before = copy.deepcopy(quiz)
     verify_quiz(CHAPTER, quiz)
     assert quiz == before
+
+
+# Rule 7: every question fills a gap in its own quote.
+
+def beans(question, answer="beans"):
+    """A question about "Mira planted beans." that is valid apart from its text."""
+    return changed(
+        question=question, answer=answer, options=[answer, "rice", "wheat", "peas"],
+        source_quote="Mira planted beans.",
+    )
+
+
+@pytest.mark.parametrize("text", [
+    "What did Mira plant?",
+    "Mira planted ____.",
+    "fill the gap: Mira planted ____.",
+    "Fill the gap:Mira planted ____.",
+    " Fill the gap: Mira planted ____.",
+    "Which is right? Fill the gap: Mira planted ____.",
+    "Fill the gap: Mira planted beans.",
+    "Fill the gap: Mira planted ___.",
+    "Fill the gap: Mira planted _____.",
+    "Fill the gap: Mira planted ...",
+])
+def test_wrong_start_or_no_gap_fails(text):
+    assert reasons_for(beans(text)) == ["not_fill_the_gap"]
+
+
+@pytest.mark.parametrize("text", [
+    "Fill the gap: Mira planted ____s.",  # Text replacement would give "beans".
+    "Fill the gap: Mira planted b____.",
+])
+def test_gap_inside_a_word_fails(text):
+    answer = "bean" if text.endswith("s.") else "eans"
+    assert "filled_gap_is_not_the_quote" in reasons_for(beans(text, answer))
+
+
+@pytest.mark.parametrize("text", [
+    "Fill the gap: ____",
+    "Fill the gap: Mira never planted ____.",
+    "Fill the gap: Tomas planted ____.",
+    "Fill the gap: planted Mira ____.",
+    "Fill the gap: Mira planted ____ ____.",
+    "Fill the gap: Mira planted ____. Is that true?",
+])
+def test_filled_gap_must_give_exactly_the_quote(text):
+    assert reasons_for(beans(text)) == ["filled_gap_is_not_the_quote"]
+
+
+def test_every_occurrence_of_the_answer_must_be_a_gap():
+    chapter = "Rain fell on the hill and rain fell on the river."
+    question = {
+        "question": "Fill the gap: ____ fell on the hill and ____ fell on the river.",
+        "options": ["Rain", "Snow", "Hail", "Sleet"],
+        "answer": "Rain",
+        "source_quote": chapter,
+    }
+    assert verify_quiz(chapter, {"questions": [question]})["passed"] is True
+    question["question"] = "Fill the gap: ____ fell on the hill and rain fell on the river."
+    checks = verify_quiz(chapter, {"questions": [question]})["checks"]
+    assert checks[0]["reasons"] == ["answer_visible_in_question"]
+
+
+def test_answer_with_several_words_fills_one_gap():
+    question = beans("Fill the gap: Mira ____.", "planted beans")
+    assert verify_quiz(CHAPTER, {"questions": [question]})["passed"] is True
+
+
+def test_the_words_fill_the_gap_do_not_count_as_showing_the_answer():
+    chapter = "They crossed the gap at noon."
+    question = {
+        "question": "Fill the gap: They crossed the ____ at noon.",
+        "options": ["gap", "river", "field", "road"],
+        "answer": "gap",
+        "source_quote": chapter,
+    }
+    assert verify_quiz(chapter, {"questions": [question]})["passed"] is True
+
+
+def test_a_huge_number_of_gaps_does_not_build_a_huge_text():
+    """Filled in full, this question would have 100 million words."""
+    question = beans("Fill the gap: " + "____ " * 50_000, "bean " * 2_000)
+    tracemalloc.start()
+    reasons = reasons_for(question)
+    most_memory = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert "filled_gap_is_not_the_quote" in reasons
+    assert most_memory < 50_000_000
