@@ -30,10 +30,18 @@ At first, the cheat in job 1 **got through** and its quiz was published. The cod
 
 The project owner then decided that the network accepts only fill-the-gap questions. A question must be its own quote with `____` in place of the answer, so a quote always proves its own answer.
 
+## Other reasons the code can give
+
+| Reason | Meaning |
+|---|---|
+| `answer_is_filler` | Every word of the answer is a filler word, such as "the" |
+| `option_not_from_chapter` | An option uses a word that is not in the chapter |
+| `unknown_field` | The question has an extra field |
+
 ## Limits
 
 - Open questions are no longer possible, even good ones.
-- Code cannot tell whether a gap is useful, or whether another option would also fit it, such as "old" and "ancient".
+- A dull gap with real chapter words still passes, and code cannot tell whether another option would also fit.
 - The rival is dropped slowly when it starts with high trust, because each bad job costs only 10.
 - A Writer that registers again starts at 0 with no failures. Its bad quizzes are still caught, but it can try again.
 - If an agent from another attack is still online, this attack waits for it to leave and tries again. Only a simulated test covers that.

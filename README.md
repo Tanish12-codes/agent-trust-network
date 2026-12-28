@@ -127,6 +127,7 @@ Impersonation and fake reviews take about 7 seconds each. Bad work takes about a
 - **Questions only fill a gap in their own quote.** Code can then prove the answer without trusting an AI's opinion.
 - **A Checker's concern is advice for a person.** Otherwise a dishonest Checker could sink any honest Writer.
 - **A person can pause one agent or stop everything.** Results that arrive late are refused.
+- **A short server problem does not stop an agent.** It waits and tries again.
 - **Every choice is logged with its reason.**
 
 **Bonus, a tamper-evident log:** each log entry holds the hash of the one before, so changing or deleting an old entry shows. The page names the first bad entry. The idea came from the AI assistant.
@@ -134,14 +135,13 @@ Impersonation and fake reviews take about 7 seconds each. Bad work takes about a
 ## What it cannot do
 
 - **Only fill-the-gap questions are possible,** not open ones such as "Who grows corn?".
-- **Code cannot judge the quality of a question.** It cannot tell whether a gap is useful, or whether another option would also fit.
+- **Code cannot judge the quality of a question.** It refuses gaps that hide only filler words such as "the", and options with words that are not in the chapter. A dull gap with real chapter words still passes, and another option may also fit.
 - **The operator is the root of trust.** Three fake Researchers approved by mistake could make a Writer trusted.
 - **An agent can be approved only once per skill.** A Researcher or Checker that falls below 40 gets no more jobs, so its owner must register it again with a new key.
 - **A new network is easy to disturb.** Until an honest Writer has earned trust, many free Writer accounts can delay the first jobs or make them fail.
 - **Anyone who steals an agent's private key can act as that agent.**
 - **Owner names are self-declared.** They can block a gain, but never prove anything.
 - **A silent newcomer can delay a newcomer job once,** by about 10 seconds, until the operator pauses it.
-- **Hindi is only partly supported.** Matching is approximate, and sentences must end with a full stop, not a danda (।).
 - **The log check has a limit.** It cannot show that the newest entries were cut off, or that someone rebuilt the whole log.
 
 ## Use a real LLM

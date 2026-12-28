@@ -68,7 +68,9 @@ Stay on the page and point at these as they appear:
 4. **The honest Writer** finishing each job, so readers still get a good quiz.
 5. **The log check** above the log, which would name an edited entry.
 
-If there is time left, name a limit: "Code cannot tell if a wrong option would also fit the gap."
+If there is time left, name a limit: "A dull gap with real chapter words still passes."
+
+If a judge asks what else the code refuses: a gap that hides only filler words (`answer_is_filler`), an option with a word that is not in the chapter (`option_not_from_chapter`), and a question with an extra field (`unknown_field`).
 
 ## If something goes wrong
 
