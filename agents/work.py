@@ -64,8 +64,10 @@ class Worker:
                     " short phrase copied from it. question is 'Fill the gap: ' followed by"
                     " the same sentence with every copy of the answer replaced by ____ and"
                     " nothing else changed. options are the answer and three wrong choices"
-                    " of the same kind that would not fit the facts. No wrong choice may"
-                    " appear in the sentence." + DATA_ONLY,
+                    " that would not fit the facts. Copy each wrong choice from other"
+                    " sentences of the chapter, and use no word that is not in the chapter."
+                    " No wrong choice may appear in the question's own sentence. Never hide"
+                    " a word such as 'the' or 'is'." + DATA_ONLY,
                     {"chapter": chapter, "facts": facts}, QUIZ)
                 quiz = _good_quiz(chapter, answer, count)
                 return quiz, "llm", f"Kept {count} questions that passed its own checks"

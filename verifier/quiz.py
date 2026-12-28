@@ -6,9 +6,10 @@ here, so the same input always gives the same result.
 
 import re
 
-from shared.text import WORD, split_sentences, words
+from shared.text import FILLER_WORDS, WORD, split_sentences, words
 
 OPTION_COUNT = 4
+FIELDS = {"question", "options", "answer", "source_quote"}
 START = "Fill the gap: "
 GAP = "____"
 # One word, or a gap of exactly four underscores.
@@ -21,13 +22,14 @@ def verify_quiz(chapter_text: str, quiz: dict) -> dict:
     if not isinstance(questions, list) or not questions:
         return {"passed": False, "score": 0.0, "checks": []}
 
-    sentences = None
+    sentences = chapter_words = None
     if isinstance(chapter_text, str):
+        chapter_words = set(words(chapter_text))
         sentences = {words(sentence) for sentence in split_sentences(chapter_text)}
     already_asked = set()
     checks = []
     for index, question in enumerate(questions):
-        reasons = _find_problems(sentences, question, already_asked)
+        reasons = _find_problems(sentences, chapter_words, question, already_asked)
         checks.append({"index": index, "ok": not reasons, "reasons": reasons})
 
     valid = sum(check["ok"] for check in checks)
@@ -38,7 +40,7 @@ def verify_quiz(chapter_text: str, quiz: dict) -> dict:
     }
 
 
-def _find_problems(sentences, question, already_asked: set) -> list[str]:
+def _find_problems(sentences, chapter_words, question, already_asked: set) -> list[str]:
     """Return every problem with one question. An empty list means valid.
 
     Adds the question's text to already_asked, so later copies are caught.
@@ -72,6 +74,10 @@ def _find_problems(sentences, question, already_asked: set) -> list[str]:
         problems.append("answer_not_in_quote")
     if any(_contains(quote, option) for option in options if option != answer):
         problems.append("other_option_in_quote")
+    if answer and FILLER_WORDS.issuperset(answer):
+        problems.append("answer_is_filler")
+    if not all(chapter_words.issuperset(option) for option in options):
+        problems.append("option_not_from_chapter")
     return problems + _find_gap_problems(question["question"], answer, quote)
 
 
@@ -124,6 +130,8 @@ def _find_shape_problems(question) -> list[str]:
         or not all(isinstance(option, str) for option in options)
     ):
         problems.append("options_not_four_strings")
+    if not FIELDS.issuperset(question):
+        problems.append("unknown_field")
     return problems
 
 

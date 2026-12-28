@@ -12,7 +12,8 @@ from verifier import verify_quiz
 CHAPTER = (
     "Mira planted beans in the north field and Tomas planted corn by the river. "
     "The harvest was part of a village feast. "
-    "Leela repaired the old windmill in spring."
+    "Leela repaired the old windmill in spring. "
+    "Oru taught art, music, sport and trade."  # Supplies the other wrong options.
 )
 
 

@@ -6,6 +6,16 @@ WORD = re.compile(r"[^\W_]+")
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 WRONG_OPTIONS = 3
 
+# Words that say nothing about a chapter, so hiding one tests nothing.
+FILLER_WORDS = frozenset("""
+    a an the and or but nor so if then than as of to in on at by for from with
+    into onto up down out off over under about is am are was were be been being
+    has have had do does did will would can could may might must shall should
+    it its this that these those there here he him his she her hers they them
+    their we us our you your i me my who whom whose which what when where why how
+    not no yes all any each every some very too also just only
+""".split())
+
 
 def words(text: str) -> tuple[str, ...]:
     """Split text into words, ignoring case, spacing and punctuation."""
@@ -22,9 +32,10 @@ def gap_answers(chapter: str) -> dict[str, str]:
 
     The network counts these before it accepts a job, and the mock agents build
     their quiz from them, so an accepted job can always be finished. The longest
-    word is preferred. A sentence is skipped if:
+    word is preferred, and filler words are never used. A sentence is skipped if:
     - it repeats an earlier one, or has an underscore, which looks like a gap
     - the rest of the chapter has too few words for the wrong options
+    - it has only filler words
     - every gap leaves an empty question, or one that looks like an earlier one
     """
     vocabulary = set(words(chapter))
@@ -36,8 +47,9 @@ def gap_answers(chapter: str) -> dict[str, str]:
             continue
         sentences_seen.add(own)
         for answer in sorted(WORD.findall(sentence), key=len, reverse=True):
-            question = tuple(word for word in own if word != words(answer)[0])
-            if question and question not in questions_seen:
+            hidden = words(answer)[0]
+            question = tuple(word for word in own if word != hidden)
+            if question and question not in questions_seen and hidden not in FILLER_WORDS:
                 questions_seen.add(question)
                 answers[sentence] = answer
                 break

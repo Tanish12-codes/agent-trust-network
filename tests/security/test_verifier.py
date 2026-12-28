@@ -7,8 +7,11 @@ import pytest
 
 from verifier import verify_quiz
 
-CHAPTER = """The village of Oru built its first windmill in 1912.
-Mira planted beans. Tomas planted corn beside the river! The old_mill
+# Wrong options must use words of the chapter, so these sentences supply them.
+OPTION_WORDS = """Farms grew rice, wheat and peas. The barn, the shop and the school
+taught art, music, sport and trade. Others came in 1890, 1900, 1925 and 1940. """
+CHAPTER = f"""The village of Oru built its first windmill in 1912.
+Mira planted beans. Tomas planted corn beside the river! {OPTION_WORDS}The old_mill
 closed in part."""
 
 GOOD = {
@@ -58,7 +61,7 @@ def test_score_is_the_share_of_valid_questions():
     )
     others = [
         changed(question=gap(quote, answer), source_quote=quote, answer=answer,
-                options=[answer, "x", "y", "z"])
+                options=[answer, "rice", "wheat", "peas"])
         for quote, answer in (
             ("Mira planted beans.", "beans"),
             ("Tomas planted corn beside the river!", "corn"),
@@ -117,7 +120,7 @@ def test_options_differing_only_by_punctuation_are_duplicates():
     "quote",
     [
         "built its first windmill in 1912",  # Part of a sentence.
-        CHAPTER,  # Every sentence.
+        CHAPTER.replace(OPTION_WORDS, ""),  # Every sentence without another option.
         "The village of Oru built its first windmill in 1912. Mira planted beans.",
     ],
 )
@@ -173,7 +176,7 @@ def test_first_copy_of_a_repeated_question_counts():
 
 def test_every_problem_is_reported():
     question = changed(
-        options=["a", "a", "b", "c"], answer="z", source_quote="not there"
+        options=["barn", "barn", "shop", "school"], answer="z", source_quote="not there"
     )
     assert reasons_for(question) == [
         "duplicate_options",
@@ -304,12 +307,13 @@ def test_filled_gap_must_give_exactly_the_quote(text):
 
 
 def test_every_occurrence_of_the_answer_must_be_a_gap():
-    chapter = "Rain fell on the hill and rain fell on the river."
+    quote = "Rain fell on the hill and rain fell on the river."
+    chapter = quote + " Snow, hail and sleet came later."
     question = {
         "question": "Fill the gap: ____ fell on the hill and ____ fell on the river.",
         "options": ["Rain", "Snow", "Hail", "Sleet"],
         "answer": "Rain",
-        "source_quote": chapter,
+        "source_quote": quote,
     }
     assert verify_quiz(chapter, {"questions": [question]})["passed"] is True
     question["question"] = "Fill the gap: ____ fell on the hill and rain fell on the river."
@@ -323,12 +327,13 @@ def test_answer_with_several_words_fills_one_gap():
 
 
 def test_the_words_fill_the_gap_do_not_count_as_showing_the_answer():
-    chapter = "They crossed the gap at noon."
+    quote = "They crossed the gap at noon."
+    chapter = quote + " The river, the field and the road were empty."
     question = {
         "question": "Fill the gap: They crossed the ____ at noon.",
         "options": ["gap", "river", "field", "road"],
         "answer": "gap",
-        "source_quote": chapter,
+        "source_quote": quote,
     }
     assert verify_quiz(chapter, {"questions": [question]})["passed"] is True
 

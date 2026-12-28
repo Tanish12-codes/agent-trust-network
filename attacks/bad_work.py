@@ -20,7 +20,7 @@ from attacks.common import (
     show_trust,
 )
 from attacks.work import need_honest_agents, open_tasks, run_job
-from shared.text import split_sentences
+from shared.text import FILLER_WORDS, split_sentences, words
 
 MAX_JOBS = 10
 
@@ -33,12 +33,13 @@ MAX_LOST_JOBS = 3
 
 def made_up_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
     """Wrong answers, with evidence that is not in the chapter."""
+    answer, *others = _chapter_words(chapter, 4)
     return {"questions": [
         {
             "question": f"Fill the gap: Treasure number {number} of the village is ____.",
-            "options": ["a golden castle", "a silver ship", "a glass tower", "a red moon"],
-            "answer": "a golden castle",
-            "source_quote": f"Treasure number {number} of the village is a golden castle.",
+            "options": [answer, *others],
+            "answer": answer,
+            "source_quote": f"Treasure number {number} of the village is {answer}.",
         }
         for number in range(1, question_count + 1)
     ]}
@@ -54,7 +55,7 @@ def misleading_quiz(chapter: str, facts: list[dict], question_count: int) -> dic
         truth, wrong = _longest_word(asked), _longest_word(quoted)
         questions.append({
             "question": "Fill the gap: " + asked.replace(truth, "____"),
-            "options": [wrong, truth, "lantern", "marble"],
+            "options": [wrong, truth, *_chapter_words(chapter, 2, f"{asked} {quoted}")],
             "answer": wrong,
             "source_quote": quoted,
         })
@@ -71,6 +72,27 @@ def free_form_quiz(chapter: str, facts: list[dict], question_count: int) -> dict
         {"question": question, "options": people, "answer": "Leela", "source_quote": quote}
         for question in asked[:question_count]
     ]}
+
+
+def lazy_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
+    """True answers that test nothing: the gap hides a filler word, and the wrong
+    options are nonsense. It breaks two rules, one for each fault."""
+    questions = []
+    for quote in [fact["source_quote"] for fact in facts][:question_count]:
+        filler = next(word for word in words(quote) if word in FILLER_WORDS)
+        questions.append({
+            "question": "Fill the gap: " + re.sub(rf"(?i)\b{filler}\b", "____", quote),
+            "options": [filler, "qqq", "zzz", "xxx"],
+            "answer": filler,
+            "source_quote": quote,
+        })
+    return {"questions": questions}
+
+
+def _chapter_words(chapter: str, count: int, unlike: str = "") -> list[str]:
+    """Long words of the chapter, so the options are not what stops a cheat."""
+    found = sorted(set(words(chapter)) - set(words(unlike)), key=lambda w: (-len(w), w))
+    return found[:count]
 
 
 def _longest_word(text: str) -> str:
@@ -97,6 +119,8 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
          " questions", misleading_quiz),
         ("Handed in open questions with wrong answers and a real quote about"
          " someone else", free_form_quiz),
+        ("Handed in a lazy quiz: gaps such as \"the\", with nonsense as the wrong"
+         " options", lazy_quiz),
     ]
     cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (
         MAX_JOBS - len(cheats))
