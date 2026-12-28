@@ -26,7 +26,7 @@ The number of jobs is a real measurement, and the attack stops after at most 10.
 
 ## What this attack made us fix
 
-At first, jobs 1 and 2 **got through**. The code only checked that a quote was a real sentence that contained the answer. "Who planted corn?" with the answer "Leela" and the quote "Leela repaired the old windmill in spring." passed, and the rival even gained trust. The mock Checker noticed, but a real LLM Checker missed almost all misleading questions in our tests.
+At first, the cheat in job 1 **got through** and its quiz was published. The code only checked that a quote was a real sentence that contained the answer. A test showed that open questions, as in job 2, had the same gap: "Who planted corn?" with the answer "Leela" and the quote "Leela repaired the old windmill in spring." passed the code checks. The mock Checker noticed, but a real LLM Checker missed almost all misleading questions in our tests.
 
 The project owner then decided that the network accepts only fill-the-gap questions. A question must be its own quote with `____` in place of the answer, so a quote always proves its own answer.
 

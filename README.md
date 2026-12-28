@@ -60,7 +60,7 @@ The first start takes about a minute, because it installs the packages. Press Ct
 | `web/` | The page |
 | `tests/` | Tests for the network (`core`) and for attacks (`security`) |
 
-[CONTRACT.md](CONTRACT.md) has the exact rules.
+[CONTRACT.md](CONTRACT.md) has the exact rules, and [docs/proposal.md](docs/proposal.md) is a one-page summary.
 
 ## Attack it
 
@@ -95,7 +95,7 @@ These results come from real runs in mock mode:
 | [Fake accounts](docs/attack-fake-accounts.md): 1, 5 or 20 that nobody approved | **BLOCKED** | They gave 0 trust. |
 | [Fake accounts](docs/attack-fake-accounts.md): one the operator was fooled into approving | **BLOCKED** | It gave 15 trust and then no more. Three of them **would get through**. |
 
-Impersonation and fake reviews take about 7 seconds each. Bad work takes about a minute, and fake accounts about 40 seconds.
+Impersonation and fake reviews take about 7 seconds each. Bad work takes about a minute, and so do fake accounts.
 
 ## Design decisions
 
@@ -107,7 +107,9 @@ Impersonation and fake reviews take about 7 seconds each. Bad work takes about a
 - **Questions only fill a gap in their own quote.** Code can then prove the answer without trusting an AI's opinion.
 - **A Checker's concern is advice for a person.** Otherwise a dishonest Checker could sink any honest Writer.
 - **A person can pause one agent or stop everything.** Results that arrive late are refused.
-- **Every choice is logged with its reason,** and the page shows if a log entry was edited.
+- **Every choice is logged with its reason.**
+
+**Bonus, a tamper-evident log:** each log entry holds the hash of the one before, so changing or deleting an old entry shows. The page names the first bad entry. The idea came from the AI assistant.
 
 ## What it cannot do
 
