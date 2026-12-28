@@ -117,7 +117,7 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 
 ## Fill-the-gap rule
 
-- **Owner's decision:** the network accepts only fill-the-gap questions, so a real quote that does not answer its question is now rejected.
+- **AI suggested, owner chose:** the network accepts only fill-the-gap questions, so a real quote that does not answer its question is now rejected.
 - **Used for:** the verifier rule, with tests written first. The old expected failure is now a normal test.
 - **AI got wrong:** its first version filled every gap before comparing. A question with 200,000 gaps took 10 seconds, so an attacker could have slowed the server. It now stops at the first difference.
 
