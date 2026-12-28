@@ -43,8 +43,8 @@ class AgentRunner:
                 for task in reply["tasks"]:
                     await self._handle(task)
                 await asyncio.sleep(self._poll_seconds)
-            except httpx.TransportError:
-                self._say("no answer from the network, trying again")
+            except httpx.TransportError as problem:
+                self._say_lost(problem)
                 await self._cancel_missing([])
                 await asyncio.sleep(RETRY_SECONDS)
 
@@ -115,8 +115,10 @@ class AgentRunner:
             if task["kind"] == "invite":
                 # The Writer may have just gone offline. Choose again next time.
                 self._running.pop(task["task_id"], None)
-        except httpx.TransportError:
-            self._say("lost the network and dropped its work")
+        except httpx.TransportError as problem:
+            self._say_lost(problem)
+            # If the task is still open, the next poll starts it again.
+            self._running.pop(task["task_id"], None)
         except Exception as error:  # Say so, instead of failing in silence.
             self._say(f"could not finish: {type(error).__name__}: {error}")
 
@@ -136,9 +138,16 @@ class AgentRunner:
             task["input"]["chapter"], message["body"]["result"]))
 
     async def _submit(self, task: dict, result: dict, mode: str, why: str) -> None:
-        reply = await self._client.send("submit", {
-            "task_id": task["task_id"], "result": result, "mode": mode, "why": why,
-        }, job_id=task["job_id"])
+        """Hand in finished work. If the reply is lost, send the same work again:
+        the network accepts a repeat, and polling cancels this if the task ends."""
+        body = {"task_id": task["task_id"], "result": result, "mode": mode, "why": why}
+        while True:
+            try:
+                reply = await self._client.send("submit", body, job_id=task["job_id"])
+                break
+            except httpx.TransportError as problem:
+                self._say_lost(problem)
+                await asyncio.sleep(RETRY_SECONDS)
         self._say(f"finished a {task['kind']} task in {mode} mode:"
                   f" {reply['outcome']}. {why}")
 
@@ -169,6 +178,10 @@ class AgentRunner:
             self._say(f"stopped working on {task_id}")
             stopped = True
         return stopped
+
+    def _say_lost(self, problem: Exception) -> None:
+        self._say("lost the network, trying again:"
+                  f" {str(problem) or type(problem).__name__}")
 
     def _say(self, text: str) -> None:
         print(f"{self._profile['name']} {text}", flush=True)

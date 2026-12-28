@@ -14,6 +14,14 @@ class Refused(Exception):
         self.code = code
 
 
+class LostConnection(httpx.TransportError):
+    """The server answered, but not in a usable way. Treated like no answer."""
+
+
+# The only 5xx answers that are a decision, not a problem with the server.
+REFUSALS_5XX = ("network_stopped", "not_built")
+
+
 class NetworkClient:
     def __init__(self, key, http: httpx.AsyncClient):
         self._key = key
@@ -35,11 +43,14 @@ class NetworkClient:
 
     @staticmethod
     def _read(reply: httpx.Response) -> dict:
-        if reply.is_success:
-            return reply.json()
+        """Return the answer, raise Refused, or raise LostConnection."""
         try:
-            error = reply.json()["error"]
-            code, message = error["code"], error["message"]
+            data = reply.json()
+            if reply.is_success and isinstance(data, dict):
+                return data
+            code, message = data["error"]["code"], data["error"]["message"]
         except (ValueError, KeyError, TypeError):
-            code, message = "bad_reply", f"HTTP {reply.status_code}"
+            raise LostConnection(f"unreadable reply, HTTP {reply.status_code}") from None
+        if reply.status_code >= 500 and code not in REFUSALS_5XX:
+            raise LostConnection(f"HTTP {reply.status_code} {code}")
         raise Refused(code, message)

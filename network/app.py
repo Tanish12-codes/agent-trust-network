@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import logging
+import sqlite3
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -209,6 +210,12 @@ def _add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def bad_input(_, error: RequestValidationError):
         return reply(ApiError("malformed", "The request has missing or wrong values"))
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def database_problem(_, error: sqlite3.OperationalError):
+        if "database is locked" in str(error):
+            return reply(ApiError("server_busy", "The database is busy. Try again"))
+        raise error  # Anything else is a real fault, so it stays a 500.
 
     @app.exception_handler(HTTPException)
     async def http_error(_, error: HTTPException):

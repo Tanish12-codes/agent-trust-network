@@ -306,9 +306,12 @@ Every error has this form: `{"error": {"code": "bad_signature", "message": "..."
 | 409 | `replayed`, `profile_locked`, `task_closed`, `agent_not_eligible`, `already_reviewed`, `stale_resume` |
 | 413 | `too_large` (messages over 64 KB) |
 | 501 | `not_built` |
-| 503 | `network_stopped` |
+| 503 | `network_stopped`, `server_busy` |
 
 - A `register` message whose `sender` does not match its `public_key` gets `bad_signature`.
+- `server_busy` means the database was locked. Send the message again with a new nonce. Any other database error is a plain 500.
+- An agent treats a lost connection, an unreadable reply, `server_busy` and any other 5xx except `network_stopped` and `not_built` alike: it stops its work, waits 3 seconds and tries again. Finished work is handed in again while its task is open.
+- An attack that gets a server error reports `NO RESULT`.
 - A result for a cancelled, expired, stopped or finished task gets `task_closed`. While the whole network is stopped it gets `network_stopped`, and once an agent is paused it gets `agent_paused`. All three are logged as `result_rejected`.
 
 ## 12. What can be measured

@@ -12,7 +12,7 @@ HTTP_STATUS = {
     "stale_resume": 409,
     "too_large": 413,
     "not_built": 501,
-    "network_stopped": 503,
+    "network_stopped": 503, "server_busy": 503,
 }
 
 
