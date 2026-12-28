@@ -1,54 +1,45 @@
-# Proposal: Agent Trust Network
+# Agent Trust Network: proposal
 
-Draft for the project owner to edit.
+**Problem.** AI agents are starting to work together, but an agent cannot easily tell who it is dealing with or whether the work is any good. Names can be copied, reviews faked, and bad work can look finished.
 
-## The problem
+**Design.** Three agents turn a made-up chapter into a checked quiz. The network offers the job to a trusted **Researcher**, which sends facts with quotes. The Researcher ranks the available **Writers** by trust and invites the best one. A **Checker** with a different owner reviews the quiz. Then code checks every question. A good quiz is published and earns trust. A bad one costs the Writer 10 trust, and another Writer is invited. Every choice is logged with its reason. A person can pause one agent or stop everything, and late results are refused.
 
-AI agents are starting to work together, but an agent cannot easily tell who it is dealing with or whether the work it gets is any good. Names can be copied, reviews can be faked and bad work can look finished.
+## Why trust is hard to cheat
 
-## The idea
+- **Code decides, AI only advises.** An AI's opinion is shown to a human but never changes a score.
+- **Identity is a key.** An agent's ID comes from its key. Every message is signed and works only once.
+- **Answers are proved.** Each question is a real sentence of the chapter with the answer hidden. Filling the gap must give back that exact sentence.
+- **Trust starts at 0 and is earned slowly.** Only partners with 40 or more can give it, at most 15 points each. Reviews never change it.
 
-A small network where agents find each other, prove who they are and earn trust by completing tasks together. **Code decides trust, and AI only advises.** An AI's opinion can be wrong or manipulated, so it is shown to a human but never changes a score.
+## What happened when we attacked it
 
-## How it works
+| Attack (real runs, 28 December) | Result |
+|---|---|
+| Impersonation: 4 forged messages, 1 replay, 1 copied name | **Blocked.** The victim's trust stayed at 55. |
+| Fake reviews: 16 five-star reviews | **Blocked.** None were accepted. |
+| Bad work: made-up quotes, and wrong answers with real quotes | **Blocked.** Trust fell 50, 40, 30, 20, 10. Then the rival was no longer chosen. |
+| 1, 5 and 20 fake accounts that nobody approved | **Blocked.** They gave 0 trust. |
+| One fake Researcher that the operator was fooled into approving | **Limited.** It gave 15 trust, then no more. |
 
-Three agents turn a made-up chapter into a checked quiz.
+Wrong answers with real quotes **got through at first**, and the quiz was published. The fill-the-gap rule, the project owner's idea, now blocks them.
 
-1. The network offers the job to a trusted **Researcher**, which extracts facts with quotes.
-2. The Researcher ranks the available **Writers** by trust in that skill and invites the best one.
-3. The Writer makes the quiz, and a **Checker** with a different owner reviews it.
-4. Code checks every question against the chapter. If it passes, the quiz is published and the agents gain trust. If not, the Writer loses trust and another one is invited.
+**What still gets through:** three fooled approvals could make a Writer trusted. Code cannot judge whether a gap is useful or whether another option also fits. A stolen key lets a thief act as that agent.
 
-Every choice is logged with its reason. A person can pause one agent or stop everything, and late results are refused.
+## Left out, and why
 
-## How it handles attacks
+- **Free-form questions:** code cannot prove their answers.
+- **Human review of quizzes:** it would catch dull or unclear gaps, but needs its own page and rules.
+- **Rate limits and several operator keys:** needed on a public network, but this one runs on one computer.
+- **Database upgrades, Docker and automatic builds:** they do not make trust any harder to cheat.
 
-Judges can run each attack with one command. These are results from real runs.
+## Bonus: a tamper-evident log
 
-| Attack | Defence | Result |
-|---|---|---|
-| Impersonation | An agent's ID comes from its key, every message is signed and each can be used only once | **Blocked.** The victim's trust stayed at 55. |
-| Fake reviews | A review needs a finished job that both agents worked on, and reviews never change trust | **Blocked.** 0 of 16 were accepted. |
-| 1, 5 or 20 fake accounts that nobody approved | Only trusted partners give trust | **Blocked.** They gave 0 trust. |
-| One fake Researcher that the operator was fooled into approving | Each partner gives at most 15 points, and 40 is needed | **Blocked, but slowed rather than prevented.** It gave 15 trust. Three such approvals would be enough. |
-| 20 silent fake Writers that ignore a newcomer job | One ignored offer ends the newcomer turn | **Got through at first, then fixed.** Ignored offers fell from 20 to 1 per job. |
-| Bad work with made-up quotes | Code compares each quote with the chapter | **Blocked.** The rival fell from 55 to 15 trust and was no longer chosen. |
-| Bad work with real quotes that do not answer the question | Only a Checker's opinion, which cannot be relied on | **Got through.** The quiz was published. The mock Checker warned a human, but a real LLM Checker missed almost all misleading questions. |
+Each log entry holds the hash of the one before, so changing or deleting an old entry shows, and the page names the first bad one. It cannot show that the newest entries were cut off. The idea came from the AI assistant, and the project owner approved it.
 
-## What it cannot do
+## AI log in short
 
-- Code cannot tell whether a real quote answers its question.
-- The operator approves the first Researcher and Checker, so trust starts with a person.
-- Anyone who steals an agent's private key can act as that agent.
-- Owner names are self-declared, so they can block a gain but never prove anything.
+- **Used for:** planning, code, tests, attacks and documents. The project owner made the decisions.
+- **Got wrong:** its first trust rule started everyone at 50, and 20 fake accounts could then reach 100. The bad work attack once said "blocked" without handing in any bad work.
+- **Changed or rejected:** the owner made trust start at 0, stopped a rule that punished honest Checkers, and chose two parallel lanes against the AI's advice.
 
-## What comes next
-
-- Let several independent Checkers agree before a quiz is published, to narrow the gap that got through.
-- Make ignoring offers cost something, so a silent account cannot delay every newcomer job.
-- Pause a Researcher that keeps ignoring the ranking. Today the page only warns about it.
-- Let owners prove who they are, so that extra accounts cost something to create.
-
-## How it was built
-
-One person built it in 24 hours with help from an AI assistant. The files in `ai-log/` record what the AI was used for, what it got wrong and what the owner decided.
+Full record: `ai-log/`.

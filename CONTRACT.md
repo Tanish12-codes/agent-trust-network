@@ -32,7 +32,7 @@ A question is valid only if:
 4. The quote contains the answer.
 5. The quote contains no other option.
 6. Its question text has not appeared earlier in the same quiz. The first copy counts; later copies are invalid.
-7. It is a fill-the-gap question: `Fill the gap: ` followed by the source sentence, with every copy of the answer replaced by `____`. Filling every gap with the answer must give exactly the words of the quote, and the answer must not be visible anywhere in the question.
+7. It is a fill-the-gap question: `Fill the gap: ` followed by the source sentence, with every copy of the answer replaced by `____`. The start must match exactly, and a gap is exactly four underscores. One gap may stand for an answer of several words. Filling every gap with the answer must give exactly the words of the quote, and the answer must not be visible anywhere in the question.
 
 Example: "Fill the gap: Tomas grows ____ beside the river.", answer "corn", quote "Tomas grows corn beside the river." Rule 7 means that a real quote always proves its own answer.
 

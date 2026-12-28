@@ -148,3 +148,15 @@ The owner named these four risks. The AI assistant proposed the designs. Only re
 - **Owner asked:** what if a newcomer ignores the system completely? There is now a test for ignoring, declining, and accepting without delivering.
 - **Known limit:** ignoring offers costs no trust, so the same agent can waste one offer on every newcomer job until the operator pauses it.
 - **AI got wrong:** deadlines were rounded down to a whole second, so a 1 second offer could last 44 milliseconds and a 10 second one about 9 seconds. Found because Lane B's test failed at random. Its cause was traced in the event log instead of running the test again until it passed.
+
+## Final fixes (28 Dec, after the two lanes ended)
+
+- **Owner found:** the bad work attack printed BLOCKED with no bad quiz handed in when it ran straight after the impersonation attack. It now waits and tries again, or gives no result.
+- **Owner's idea and decision:** accept only fill-the-gap questions, after misleading quizzes had got through. Lane B's session built the rule in the verifier, and this one changed the agents, the attack and the contract.
+- **Owner decided:** refuse jobs that a chapter cannot support, and limit how many facts a Researcher sends.
+- **AI got wrong:** its first version of the shorter message format broke a test that sends invalid text on purpose. The code was changed, not the test.
+- **AI got wrong:** two of its examples for chapters that are too small, or just big enough, did not follow the owner's rule. The examples were corrected, not the rule.
+- **Not relaxed:** the stop test missed its 2 second limit by 45 milliseconds while 8 test files ran at once. It passed alone, twice. Fewer files now run together, and the limit is unchanged.
+- **Real results:** all four attacks were blocked, one after another on an empty database. Three Groq jobs used the LLM for all 9 results.
+- **Not tested live:** the attack's new wait and retry. In the real run the leftover agent timed out and the rival was asked second, so it was not needed.
+- **Bonus:** the owner chose to name the tamper-evident log, which was the AI assistant's idea.
