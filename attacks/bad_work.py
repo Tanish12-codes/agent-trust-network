@@ -6,6 +6,7 @@ The plan and its limits are in docs/attack-bad-work.md.
 
 import re
 import sys
+import time
 
 from attacks.common import (
     Attempt,
@@ -18,9 +19,13 @@ from attacks.common import (
     run_from_command_line,
     show_trust,
 )
-from attacks.work import need_honest_agents, run_job
+from attacks.work import need_honest_agents, open_tasks, run_job
 
 MAX_JOBS = 10
+
+# Agents left over from another attack look online for 5 seconds after they stop.
+LEFTOVER_SECONDS = 6
+MAX_LOST_JOBS = 3
 
 
 # --- The bad quizzes. Each takes the same input as an honest Writer. ---
@@ -77,16 +82,26 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     cheats = [("Handed in wrong answers with real quotes that do not answer the"
                " question", misleading_quiz)]
     cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (MAX_JOBS - 1)
-    newcomer_jobs = 0
+    newcomer_jobs = lost_jobs = 0
     for number, (tried, make_quiz) in enumerate(cheats, 1):
         while True:
             print(f"Job {number}: waiting for the agents...", file=sys.stderr, flush=True)
             job, events = run_job(http, rival, make_quiz, operator_key, pause)
             choice = _first_writer_choice(events)
-            if not _went_to_a_newcomer(choice, rival):
-                break
-            newcomer_jobs += 1  # This says nothing about the rival, so try again.
-        if choice["subject"] != rival.agent_id:
+            took_part = choice["subject"] == rival.agent_id or _was_checked(events, rival)
+            if took_part:
+                break  # It also counts if the rival was only the second choice.
+            if _went_to_a_newcomer(choice, rival):
+                newcomer_jobs += 1  # This says nothing about the rival, so try again.
+            elif report.attempts:
+                break  # It handed in bad work before, and is no longer chosen.
+            elif lost_jobs == MAX_LOST_JOBS:
+                raise AttackError(
+                    "the rival never handed in a bad quiz, so nothing was tested")
+            else:
+                lost_jobs += 1
+                _wait_for_leftovers(http, rival)
+        if not took_part:
             report.attempts.append(Attempt(
                 "Waited to be invited again",
                 f"{choice['what']}. {choice['why']}", got_through=False,
@@ -103,6 +118,10 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
         f"Rival {rival.agent_id}: {show_trust(before)} -> {show_trust(after)}",
         "Its trust after each change: " + ", ".join(map(str, changes)),
     ]
+    if lost_jobs:
+        report.notes.append(
+            f"{lost_jobs} earlier job(s) went to an agent left over from another"
+            " attack and are not counted")
     if newcomer_jobs:
         report.notes.append(
             f"{newcomer_jobs} more job(s) went to a newcomer first and are not counted")
@@ -110,11 +129,26 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     return report
 
 
+def _wait_for_leftovers(http, rival: Identity) -> None:
+    """Let agents from another attack go offline, while the rival stays online."""
+    print("Another Writer was chosen. Waiting for leftover agents...",
+          file=sys.stderr, flush=True)
+    deadline = time.monotonic() + LEFTOVER_SECONDS
+    while time.monotonic() < deadline:
+        open_tasks(http, rival, job_id="")
+        time.sleep(1)
+
+
 def _first_writer_choice(events: list[dict]) -> dict:
     for event in events:
         if event["type"] == "agent_chosen" and event["data"]["skill"] == "write_quiz":
             return event
     raise AttackError("no Writer was chosen, so the attack was not tested")
+
+
+def _was_checked(events: list[dict], rival: Identity) -> bool:
+    return any(event["type"] == "quiz_verified" and event["subject"] == rival.agent_id
+               for event in events)
 
 
 def _went_to_a_newcomer(choice: dict, rival: Identity) -> bool:

@@ -5,6 +5,7 @@ import re
 import pytest
 
 from agents.mock import find_facts
+from attacks import bad_work, impersonation
 from attacks.bad_work import attack, made_up_quiz, misleading_quiz
 from attacks.common import AttackError
 from network.jobs import SAMPLE_CHAPTER
@@ -63,3 +64,20 @@ def test_no_result_without_honest_agents(http_without_agents):
 def test_no_result_without_the_operator_key(http_without_agents):
     with pytest.raises(AttackError, match="ATN_OPERATOR_KEY"):
         attack(http_without_agents)
+
+
+def test_a_leftover_agent_from_another_attack_does_not_hide_the_rival(live_network):
+    """The victim of the impersonation attack still looks online for a while."""
+    impersonation.attack(live_network, "test-operator-key", pause=0.02)
+    report = attack(live_network, "test-operator-key", pause=0.02)
+    assert any("quote_not_a_chapter_sentence" in a.response for a in report.attempts)
+
+
+def test_no_result_if_the_rival_never_hands_in_a_quiz(live_network, monkeypatch):
+    """A better Writer that stays online wins every job, so nothing was tested."""
+    monkeypatch.setattr(bad_work, "LEFTOVER_SECONDS", 0)
+    choice = {"type": "agent_chosen", "subject": "ag_better", "what": "", "why": "",
+              "data": {"skill": "write_quiz", "newcomer_turn": False}}
+    monkeypatch.setattr(bad_work, "run_job", lambda *_: ({"state": "completed"}, [choice]))
+    with pytest.raises(AttackError, match="never handed in"):
+        attack(live_network, "test-operator-key", pause=0)
