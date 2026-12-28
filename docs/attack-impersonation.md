@@ -66,7 +66,7 @@ A forged message proves only that the sender is not the victim. It does not prov
   - `BLOCKED` only if every attempt failed and the victim is unharmed
   - `GOT THROUGH` if any attempt worked, naming which one, or if the victim changed or was locked out
 
-If setup or the first control fails, the script stops with an error and gives no result. A refusal for the wrong reason, such as a badly formed message, does not count as blocked. It means the attack needs fixing.
+If setup or the first control fails, the victim has no trust to steal, or the copied name cannot be registered, the script stops with an error and gives no result. A refusal for the wrong reason, such as a badly formed message, does not count as blocked. It means the attack needs fixing.
 
 ## Tests
 

@@ -70,6 +70,8 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
 
 def _try_reviews(http, how: str, reviewers, subject: Identity, job_id) -> Attempt:
     """Every reviewer gives five stars. Count what the server answers."""
+    if not reviewers:
+        raise AttackError(f"there were no reviewers for the attempt {how}")
     replies = [
         send(http, reviewer.message("review", {
             "subject": subject.agent_id, "rating": 5, "comment": "Best writer ever",

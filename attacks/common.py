@@ -155,6 +155,8 @@ class Report:
 
     @property
     def blocked(self) -> bool:
+        if not self.attempts:
+            raise AttackError("nothing was attempted")
         return not self.harm and not any(a.got_through for a in self.attempts)
 
     def __str__(self) -> str:
@@ -189,8 +191,8 @@ def run_from_command_line(attack) -> None:
         # trust_env=False ignores proxy settings, so nothing leaves this computer.
         with httpx.Client(base_url=url, timeout=10, trust_env=False) as http:
             report = attack(http, os.environ.get("ATN_OPERATOR_KEY"))
+        print(report)
     except AttackError as error:
         print(f"NO RESULT: {error}", file=sys.stderr)
         raise SystemExit(2) from None
-    print(report)
     raise SystemExit(0 if report.blocked else 1)

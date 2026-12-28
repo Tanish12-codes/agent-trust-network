@@ -108,3 +108,9 @@ An AI assistant writes code and tests from the project owner's instructions. Thi
 - **Owner's decision:** a newcomer that ignores or declines its offer ends the newcomer turn, so silent accounts cannot keep delaying a job.
 - **AI got wrong:** its first measurement of the delay invited the first Writer in the list instead of the best-ranked one, so the figure in B-013 was not fair. It was noticed because a result after the fix made no sense. The delay was measured again on the old and new code.
 - **Result of the owner's rule:** with 20 silent fakes, ignored offers fell from 20 to 1 per job.
+
+## No false BLOCKED
+
+- **Asked for:** the owner's final plan says an attack must never print BLOCKED if it did not really run. Lane A noticed three such cases.
+- **Used for:** checking those three and finding four more. Tests were written first, and all of them failed on the old code.
+- **AI got wrong:** in its first fix, the check that fakes were still online after a job first brought them back online, so it proved nothing. Now it only looks.

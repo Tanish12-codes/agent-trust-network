@@ -31,8 +31,8 @@ PROTECTED = (
 
 
 def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
-    """Run every attempt. The victim first gets as much trust as it can: from
-    the operator if there is a key, and from a real job if agents are running."""
+    """Run every attempt. The operator key gives the victim trust to steal, and
+    it earns more from a real job if agents are running."""
     report = Report("IMPERSONATION")
     victim = Identity("Victim-Writer", "victim-owner")
     attacker = Identity("Attacker", "attacker-owner")
@@ -50,6 +50,8 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
 
     victim_before = read_agent(http, victim.agent_id)
     attacker_before = read_agent(http, attacker.agent_id)
+    if not any(victim_before["trust"].values()):
+        raise AttackError("the victim has no trust to steal. Set ATN_OPERATOR_KEY")
 
     report.attempts.append(_copy_name(http, victim))
     for tried, envelope, expected_code in _forgeries(victim, attacker, captured):
@@ -90,7 +92,8 @@ def _copy_name(http, victim: Identity) -> Attempt:
     reply = send(http, copy.register_message())
     tried = "Registered a new agent with the victim's name and owner"
     if not reply.ok:
-        return Attempt(tried, str(reply), got_through=False)
+        # Names may repeat, so a refusal means something else went wrong.
+        raise AttackError(f"registering the copy failed: {reply}")
 
     given = reply.data.get("agent", {}).get("agent_id")
     if given == victim.agent_id:

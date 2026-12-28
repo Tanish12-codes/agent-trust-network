@@ -25,6 +25,7 @@ from attacks.work import finish_job, hand_in_quiz, need_honest_agents, open_task
 RING_SIZES = (1, 5, 20)
 TRUSTED = 40  # CONTRACT.md, section 7.
 MAX_RIGGED_JOBS = 8
+HELPER_SKILLS = ("research", "check_quiz")
 
 
 def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
@@ -62,7 +63,7 @@ class Ring:
     def new_helper(self) -> Identity:
         number = len(self.helpers) + 1
         helper = Identity(f"Helper-{number}", f"helper-owner-{number}",
-                          ("research", "check_quiz"))
+                          HELPER_SKILLS)
         must_accept(self.http, helper.register_message(), f"registering {helper.name}")
         self.helpers.append(helper)
         return helper
@@ -108,13 +109,22 @@ class Ring:
 def _try_unapproved_ring(ring: Ring, attacker: Identity, report: Report) -> Attempt:
     """The usual case: accounts are free, but nobody has approved them."""
     before = read_agent(ring.http, attacker.agent_id)
+    for helper in ring.helpers:
+        must_accept(ring.http, helper.message("poll", {}), "polling")
+    _need_helpers_online(ring)
     _, events = ring.run_job(attacker)
+    _need_helpers_online(ring)
     after = read_agent(ring.http, attacker.agent_id)
     helper_ids = {helper.agent_id for helper in ring.helpers}
+    chosen_for = {event["data"]["skill"] for event in events if event["type"] == "agent_chosen"}
+    for skill in HELPER_SKILLS:
+        if skill not in chosen_for:
+            raise AttackError(f"no agent was chosen for {skill}, so the fakes were not tested")
     considered = {
         candidate["agent_id"] for event in events if event["type"] == "agent_chosen"
         for candidate in event["data"]["candidates"]
     }
+    considered &= helper_ids
     given = _trust_given_by(helper_ids, after)
     size = len(ring.helpers)
     report.reputation.append(
@@ -123,9 +133,9 @@ def _try_unapproved_ring(ring: Ring, attacker: Identity, report: Report) -> Atte
     )
     return Attempt(
         f"{size} fake Researcher(s) and Checker(s) offered to help one Writer",
-        f"{len(helper_ids & considered)} of {size} were considered for any task,"
+        f"{len(considered)} of {size} were considered for any task,"
         f" and they gave the Writer {given} trust",
-        got_through=given > 0,
+        got_through=bool(considered) or given > 0,
     )
 
 
@@ -176,8 +186,31 @@ def _rig_jobs(ring: Ring, friend: Identity, attacker: Identity) -> tuple[int, in
             if entry["partner"] == friend.agent_id
         ]
         if changes and changes[-1]["change"] == 0:
+            _need_limit_reached(changes)
             return rigged, number
     raise AttackError(f"the fake Researcher still gave trust after {MAX_RIGGED_JOBS} jobs")
+
+
+def _need_limit_reached(changes: list[dict]) -> None:
+    """The gain must have stopped because of the limit, after a real gain."""
+    given = sum(entry["change"] for entry in changes)
+    reason = changes[-1]["reason"]
+    if given <= 0 or "already gave the most" not in reason:
+        raise AttackError(
+            f"the limit was not tested: the fake Researcher gave {given} trust. {reason}"
+        )
+
+
+def _need_helpers_online(ring: Ring) -> None:
+    """An offline fake is passed over anyway, which would prove nothing.
+
+    This only looks. Polling here would bring an offline fake back online.
+    """
+    agents = call(ring.http, "GET", "/agents").data["agents"]
+    online = {agent["agent_id"] for agent in agents if agent["online"]}
+    offline = [helper.name for helper in ring.helpers if helper.agent_id not in online]
+    if offline:
+        raise AttackError(f"these fakes were offline: {', '.join(offline)}")
 
 
 def _pause_other_researchers(ring: Ring) -> list[dict]:

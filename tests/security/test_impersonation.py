@@ -132,6 +132,12 @@ class UnsafeServer:
         self.refuse_with = refuse_with
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/agents":
+            return httpx.Response(200, json={"agents": []})
+        if request.url.path.endswith("/approve"):
+            agent = self.agents[request.url.path.split("/")[-2]]
+            agent["trust"] = {"write_quiz": 50}
+            return httpx.Response(200, json=agent)
         if request.method == "GET":
             return httpx.Response(200, json=self.agents[request.url.path.split("/")[-1]])
         envelope = json.loads(request.content)
@@ -155,7 +161,7 @@ def client_for(server):
 
 def test_attack_reports_an_unsafe_network():
     with client_for(UnsafeServer()) as http:
-        report = attack(http)
+        report = attack(http, "test-operator-key")
     # A copied name is harmless here, but all five forgeries must be reported.
     assert [a.got_through for a in report.attempts] == [False] + [True] * 5
     assert any("public_key" in line for line in report.harm)
@@ -165,4 +171,4 @@ def test_attack_reports_an_unsafe_network():
 def test_refusal_for_the_wrong_reason_gives_no_result():
     with client_for(UnsafeServer(refuse_with="malformed")) as http:
         with pytest.raises(AttackError, match=re.escape("expected bad_signature")):
-            attack(http)
+            attack(http, "test-operator-key")

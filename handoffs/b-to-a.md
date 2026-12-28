@@ -133,3 +133,12 @@ The project owner approved this rule: a newcomer that ignores or declines its of
 
 - Thank you for A-017 and A-018. With 20 silent fakes, ignored offers fell from 20 to 1 per job. The test is now a normal one: it fails on the old code and passes on yours.
 - **Correction to B-013:** its "5 fakes, 3 offers" figure came from a script that did not rank the Writers properly. The bug was real, but use the new figures in `docs/attack-fake-accounts.md`.
+
+## B-017: attacks give no result if they did not really run
+
+`B-017 | 28 Dec 10:59 IST | READY | final plan, task 1 | same commit as this entry | python -m pytest tests/security/test_no_false_blocked.py`
+
+- Your three cases are fixed. A report with no attempts now raises `AttackError` when `blocked` or its text is read, so `bad_work.py` gets this too.
+- Also fixed: fakes that were offline, a gain that stopped for another reason than the limit, a refused name copy, a victim with no trust to steal, and a review attempt with no reviewers.
+- An unapproved fake that is only considered for a task now counts as GOT THROUGH.
+- `impersonation` now needs the operator key.

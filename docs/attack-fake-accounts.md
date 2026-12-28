@@ -17,7 +17,7 @@ One person creates many accounts that work together to make one Writer look trus
 | 1, 5 and 20 fake Researchers and Checkers that nobody approved | None was considered for any task. They gave 0 trust. |
 | One fake Researcher that the operator was fooled into approving. Honest Researchers are paused, so it gets every job, and it always invites the same Writer. | The Writer gained 15 trust and then no more. |
 
-The result is `BLOCKED` only if unapproved fakes give no trust and the Writer stays below 40, the level that counts as trusted.
+The result is `BLOCKED` only if no unapproved fake is considered or gives trust, and the Writer stays below 40, the level that counts as trusted. The script gives **no result** if a job ends before a Researcher and a Checker are chosen, if a fake was offline, or if the approved fake never reached the 15-point limit.
 
 ## Why it works
 
