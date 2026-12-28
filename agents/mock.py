@@ -1,12 +1,8 @@
 """Made-up answers that need no API key. They follow the chapter, so the whole
 network can be tested and shown without an LLM."""
 
-import re
-
 from shared.text import WORD, split_sentences, words
 from verifier import verify_quiz
-
-SMALL_WORD = 3  # Words this short say little about what a question is about.
 
 
 def find_facts(chapter: str) -> list[dict]:
@@ -27,7 +23,7 @@ def write_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
         answer = max(WORD.findall(quote), key=len)
         others = [word for word in vocabulary if word not in words(quote)][:3]
         questions.append({
-            "question": "Fill the gap: " + re.sub(rf"\b{answer}\b", "____", quote),
+            "question": "Fill the gap: " + _hide(answer, quote),
             "options": sorted([answer, *others], key=str.casefold),
             "answer": answer,
             "source_quote": quote,
@@ -35,22 +31,16 @@ def write_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
     return {"questions": questions}
 
 
+def _hide(answer: str, sentence: str) -> str:
+    """Replace every copy of the answer with a gap, whatever its capitals."""
+    return WORD.sub(
+        lambda found: "____" if words(found[0]) == words(answer) else found[0], sentence)
+
+
 def check_quiz(chapter: str, quiz: dict) -> dict:
-    """Repeat the code checks, then look for what they miss: a quote that has
-    nothing to do with its question."""
+    """Repeat the code checks. Only an LLM can also judge if a question is useful."""
     concerns = [
         {"index": check["index"], "reason": ", ".join(check["reasons"])}
         for check in verify_quiz(chapter, quiz)["checks"] if not check["ok"]
     ]
-    already = {concern["index"] for concern in concerns}
-    for index, question in enumerate(quiz["questions"]):
-        if index not in already and not _shares_a_topic(question):
-            concerns.append({
-                "index": index, "reason": "The quote does not seem to answer the question"
-            })
     return {"passed": not concerns, "concerns": concerns}
-
-
-def _shares_a_topic(question: dict) -> bool:
-    asked = {word for word in words(question["question"]) if len(word) > SMALL_WORD}
-    return bool(asked & set(words(question["source_quote"])))

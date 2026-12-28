@@ -20,7 +20,7 @@ Output:
 
 - `score` is valid questions divided by all questions. An empty quiz scores 0.0.
 - `passed` is true only if there is at least one question and every question is valid.
-- Reason codes are lower_snake_case strings chosen by Lane B.
+- Reason codes are lower_snake_case strings, such as `not_fill_the_gap`.
 
 All comparisons use a text's **words**: case-fold it, then list its unbroken runs of letters and digits, in order. "Contains" means the words appear next to each other in the same order, so "art" is not in "part".
 
@@ -32,8 +32,11 @@ A question is valid only if:
 4. The quote contains the answer.
 5. The quote contains no other option.
 6. Its question text has not appeared earlier in the same quiz. The first copy counts; later copies are invalid.
+7. It is a fill-the-gap question: `Fill the gap: ` followed by the source sentence, with every copy of the answer replaced by `____`. Filling every gap with the answer must give exactly the words of the quote, and the answer must not be visible anywhere in the question.
 
-**Known limits:** code cannot tell whether a question is badly worded or misleading. A whole, real sentence that names only the wrong answer still passes: "Who planted corn?", answer "Leela", quote "Leela repaired the old windmill in spring." LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end.
+Example: "Fill the gap: Tomas grows ____ beside the river.", answer "corn", quote "Tomas grows corn beside the river." Rule 7 means that a real quote always proves its own answer.
+
+**Known limits:** free-form questions such as "Who grows corn?" are not possible. Code cannot judge whether a gap is useful, or whether another option could also fit. LLM concerns are logged for a human and never change a score. Chapters should avoid abbreviations such as "Dr. Rao", which look like a sentence end.
 
 ## 2. Processes and settings
 

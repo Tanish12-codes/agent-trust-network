@@ -56,12 +56,14 @@ class Worker:
         if self._llm:
             try:
                 answer = await self._llm.ask(
-                    f"Write {count + SPARE_QUESTIONS} multiple choice questions about the"
-                    " chapter, using the facts. Each has four different short options and"
-                    " exactly one correct answer, copied exactly from the options. Its"
-                    " source_quote is one whole sentence of the chapter, word for word,"
-                    " that proves the answer. The answer's words must appear in that"
-                    " sentence, and no other option may appear in it." + DATA_ONLY,
+                    f"Write {count + SPARE_QUESTIONS} fill-the-gap questions, each from a"
+                    " different sentence of the chapter, using the facts. source_quote is"
+                    " that whole sentence, word for word. answer is an important word or"
+                    " short phrase copied from it. question is 'Fill the gap: ' followed by"
+                    " the same sentence with every copy of the answer replaced by ____ and"
+                    " nothing else changed. options are the answer and three wrong choices"
+                    " of the same kind that would not fit the facts. No wrong choice may"
+                    " appear in the sentence." + DATA_ONLY,
                     {"chapter": chapter, "facts": facts}, QUIZ)
                 quiz = _good_quiz(chapter, answer, count)
                 return quiz, "llm", f"Kept {count} questions that passed its own checks"

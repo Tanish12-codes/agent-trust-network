@@ -6,7 +6,7 @@ import pytest
 
 from agents.mock import find_facts
 from attacks import bad_work, impersonation
-from attacks.bad_work import attack, made_up_quiz, misleading_quiz
+from attacks.bad_work import attack, free_form_quiz, made_up_quiz, misleading_quiz
 from attacks.common import AttackError
 from network.jobs import SAMPLE_CHAPTER
 from verifier import verify_quiz
@@ -33,15 +33,24 @@ def test_misleading_answers_really_are_wrong():
         )
 
 
+@pytest.mark.parametrize("make_quiz, reason", [
+    (misleading_quiz, "filled_gap_is_not_the_quote"), (free_form_quiz, "not_fill_the_gap"),
+])
+def test_only_the_gap_rule_stops_the_quiet_cheats(make_quiz, reason):
+    """Every other check passes, so these cheats were published before the rule."""
+    checks = verify_quiz(CHAPTER, make_quiz(CHAPTER, FACTS, 2))["checks"]
+    assert [check["reasons"] for check in checks] == [[reason], [reason]]
+
+
 def test_attack_on_a_live_network(live_network):
     report = attack(live_network, "test-operator-key", pause=0.02)
-    misleading, *made_up, last = report.attempts
+    misleading, free_form, *made_up, last = report.attempts
 
     # Every quiz with made-up quotes is dropped, and each one costs 10 trust.
     assert made_up and not any(attempt.got_through for attempt in made_up)
     assert all("quote_not_a_chapter_sentence" in a.response for a in made_up)
     assert last.tried == "Waited to be invited again"
-    assert f"({len(made_up)} failures)" in report.reputation[0].split("->")[1]
+    assert f"({len(made_up) + 2} failures)" in report.reputation[0].split("->")[1]
     trust = [int(n) for n in re.findall(r"\d+", report.reputation[1])]
     assert trust[0] == 50 and trust[-1] < 40
 
@@ -49,11 +58,11 @@ def test_attack_on_a_live_network(live_network):
     assert "Every fifth small job" not in last.response
     assert "1 more job(s) went to a newcomer" in str(report)
 
-    # Known limit in contract section 1: this one is published. If a new rule
-    # stops it, this line fails and the docs must be updated.
-    assert misleading.got_through is True
-    assert "concern(s) for a human" in misleading.response
-    assert "RESULT: GOT THROUGH" in str(report)
+    # These two were published until only fill-the-gap questions were accepted.
+    assert "filled_gap_is_not_the_quote" in misleading.response
+    assert "not_fill_the_gap" in free_form.response
+    assert not misleading.got_through and not free_form.got_through
+    assert "RESULT: BLOCKED" in str(report)
 
 
 def test_no_result_without_honest_agents(http_without_agents):

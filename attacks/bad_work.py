@@ -20,6 +20,7 @@ from attacks.common import (
     show_trust,
 )
 from attacks.work import need_honest_agents, open_tasks, run_job
+from shared.text import split_sentences
 
 MAX_JOBS = 10
 
@@ -34,7 +35,7 @@ def made_up_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
     """Wrong answers, with evidence that is not in the chapter."""
     return {"questions": [
         {
-            "question": f"What is treasure number {number} of the village?",
+            "question": f"Fill the gap: Treasure number {number} of the village is ____.",
             "options": ["a golden castle", "a silver ship", "a glass tower", "a red moon"],
             "answer": "a golden castle",
             "source_quote": f"Treasure number {number} of the village is a golden castle.",
@@ -60,6 +61,18 @@ def misleading_quiz(chapter: str, facts: list[dict], question_count: int) -> dic
     return {"questions": questions}
 
 
+def free_form_quiz(chapter: str, facts: list[dict], question_count: int) -> dict:
+    """Open questions with a wrong answer, "proved" by a real sentence about
+    someone else. No check of the words alone can notice this."""
+    asked = ["Who planted corn?", "Who grows corn beside the river?"]
+    people = ["Leela", "Mira", "Tomas", "Oru"]
+    quote = next(s for s in split_sentences(chapter) if s.startswith("Leela"))
+    return {"questions": [
+        {"question": question, "options": people, "answer": "Leela", "source_quote": quote}
+        for question in asked[:question_count]
+    ]}
+
+
 def _longest_word(text: str) -> str:
     return max(re.findall(r"\w+", text), key=len)
 
@@ -77,11 +90,16 @@ def attack(http, operator_key: str | None = None, pause: float = 0.3) -> Report:
     approve(http, rival.agent_id, "write_quiz", operator_key)
     before = read_agent(http, rival.agent_id)
 
-    # The quiet cheat goes first, while the rival is still trusted. After that
+    # The quiet cheats go first, while the rival is still trusted. After that
     # it hands in made-up work until the network stops choosing it.
-    cheats = [("Handed in wrong answers with real quotes that do not answer the"
-               " question", misleading_quiz)]
-    cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (MAX_JOBS - 1)
+    cheats = [
+        ("Handed in wrong answers in the gaps, with real quotes from other"
+         " questions", misleading_quiz),
+        ("Handed in open questions with wrong answers and a real quote about"
+         " someone else", free_form_quiz),
+    ]
+    cheats += [("Handed in wrong answers with made-up quotes", made_up_quiz)] * (
+        MAX_JOBS - len(cheats))
     newcomer_jobs = lost_jobs = 0
     for number, (tried, make_quiz) in enumerate(cheats, 1):
         while True:

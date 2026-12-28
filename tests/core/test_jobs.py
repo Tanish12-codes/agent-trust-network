@@ -177,14 +177,20 @@ def test_mock_quizzes_pass_the_real_verifier(count):
     assert mock.check_quiz(CHAPTER, quiz) == PASS
 
 
-def test_mock_checker_sees_a_quote_that_does_not_answer_the_question():
+def test_a_quote_that_does_not_answer_the_question_is_refused():
     sneaky = {"questions": [{
         "question": "Who planted corn?", "answer": "Leela",
         "options": ["Leela", "Mira", "Tomas", "Oru"],
         "source_quote": "Leela repaired the old windmill after the winter storm.",
     }]}
-    assert verify_quiz(CHAPTER, sneaky)["passed"] is True  # The code cannot tell.
+    assert verify_quiz(CHAPTER, sneaky)["passed"] is False
     assert mock.check_quiz(CHAPTER, sneaky)["passed"] is False
+
+
+def test_the_mock_writer_hides_every_copy_of_the_answer():
+    chapter = "Beans grow near beans. Tomas sold corn yesterday by the river."
+    quiz = mock.write_quiz(chapter, mock.find_facts(chapter), 1)
+    assert quiz["questions"][0]["question"] == "Fill the gap: ____ grow near ____."
 
 
 def test_the_real_agents_finish_a_job_on_their_own(settings, http, new_agent, new_job):
